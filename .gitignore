@@ -1,0 +1,5 @@
+.venv/
+.runtime/
+saved_workbooks/
+insight_history.sqlite3*
+__pycache__/
