@@ -2298,7 +2298,6 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;h3 id=&quot;review-style-dialog-example-title&quot;&gt;저장 목록&lt;/h3&gt;
     &lt;button type=&quot;button&quot; id=&quot;review-style-dialog-example-close&quot; autofocus&gt;닫기&lt;/button&gt;
   &lt;/dialog&gt;
-  &lt;button id=&quot;review-open-insight&quot; type=&quot;button&quot; aria-label=&quot;인사이트 펼치기&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;‹&lt;/span&gt; 인사이트&lt;/button&gt;
 
   &lt;p id=&quot;mock-source-notice&quot; class=&quot;preview-caption&quot; role=&quot;status&quot; hidden&gt;&lt;/p&gt;
   &lt;dialog id=&quot;mock-saved-dialog&quot; class=&quot;file-dialog&quot; aria-labelledby=&quot;mock-saved-title&quot;&gt;
@@ -2343,10 +2342,16 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;p id=&quot;mock-upload-error&quot; role=&quot;alert&quot; hidden&gt;&lt;/p&gt;
   &lt;div class=&quot;mock-workspace insights-closed&quot;&gt;
     &lt;div class=&quot;workspace-left&quot; id=&quot;mock-workspace-left&quot;&gt;
+  &lt;div class=&quot;mock-workflow-header&quot;&gt;
   &lt;nav class=&quot;preview-tabs&quot; aria-label=&quot;분석 화면&quot; data-main-tabs&gt;
     &lt;button data-view=&quot;data&quot; aria-pressed=&quot;true&quot;&gt;적재&lt;/button&gt;&lt;button data-view=&quot;eda&quot; aria-pressed=&quot;false&quot;&gt;EDA/전처리&lt;/button&gt;
     &lt;button data-view=&quot;chart&quot; aria-pressed=&quot;false&quot;&gt;데이터 분석&lt;/button&gt;
   &lt;/nav&gt;
+    &lt;div class=&quot;mock-workflow-actions&quot;&gt;
+      &lt;button type=&quot;button&quot; id=&quot;run-mock-eda&quot; class=&quot;primary&quot; disabled&gt;EDA 실행&lt;/button&gt;
+      &lt;button id=&quot;review-open-insight&quot; type=&quot;button&quot; aria-label=&quot;인사이트 펼치기&quot;&gt;&lt;span aria-hidden=&quot;true&quot;&gt;‹&lt;/span&gt; 인사이트&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
   &lt;div class=&quot;source-toolbar&quot;&gt;
     &lt;div class=&quot;file-field&quot;&gt;
       &lt;span id=&quot;mock-source-label&quot;&gt;파일&lt;/span&gt;
@@ -2371,8 +2376,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       &lt;select id=&quot;preview-sheet&quot; disabled&gt;&lt;option value=&quot;&quot;&gt;파일을 먼저 선택하세요&lt;/option&gt;&lt;/select&gt;
     &lt;/label&gt;
   &lt;/div&gt;
-  &lt;section data-panel=&quot;data&quot; aria-labelledby=&quot;preview-title&quot;&gt;
-    &lt;h2 id=&quot;preview-title&quot;&gt;미리보기&lt;/h2&gt;
+  &lt;section data-panel=&quot;data&quot; aria-label=&quot;적재&quot;&gt;
     &lt;dl class=&quot;preview-counts&quot; hidden&gt;
       &lt;div&gt;&lt;dt&gt;원본 행&lt;/dt&gt;&lt;dd data-count=&quot;original&quot;&gt;&lt;/dd&gt;&lt;/div&gt;
       &lt;div&gt;&lt;dt&gt;현재 행&lt;/dt&gt;&lt;dd data-count=&quot;current&quot;&gt;&lt;/dd&gt;&lt;/div&gt;
@@ -2383,19 +2387,9 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;p class=&quot;preview-caption&quot; id=&quot;mock-preview-note&quot; role=&quot;status&quot;&gt;&lt;/p&gt;
   &lt;/section&gt;
   &lt;section data-panel=&quot;eda&quot; aria-label=&quot;EDA/전처리&quot; hidden&gt;
-    &lt;h2&gt;EDA&lt;/h2&gt;
-    &lt;div class=&quot;mock-eda-controls&quot;&gt;
-      &lt;details id=&quot;mock-eda-columns&quot; hidden&gt;
-        &lt;summary aria-label=&quot;분석에 사용할 열&quot;&gt;&lt;span id=&quot;mock-eda-tags&quot;&gt;&lt;/span&gt;&lt;span aria-hidden=&quot;true&quot;&gt;⌄&lt;/span&gt;&lt;/summary&gt;
-        &lt;div id=&quot;mock-eda-options&quot; aria-label=&quot;사용 가능한 열&quot;&gt;&lt;/div&gt;
-      &lt;/details&gt;
-      &lt;button type=&quot;button&quot; id=&quot;run-mock-eda&quot; class=&quot;primary&quot; disabled&gt;EDA 실행&lt;/button&gt;
-    &lt;/div&gt;
     &lt;section id=&quot;mock-eda-results&quot; hidden&gt;
       &lt;nav class=&quot;preview-tabs&quot; aria-label=&quot;EDA 결과&quot; data-eda-tabs&gt;
         &lt;button data-view=&quot;overview&quot; aria-pressed=&quot;true&quot;&gt;컬럼요약&lt;/button&gt;
-        &lt;button data-view=&quot;numeric&quot; aria-pressed=&quot;false&quot;&gt;수치컬럼&lt;/button&gt;
-        &lt;button data-view=&quot;frequency&quot; aria-pressed=&quot;false&quot;&gt;컬럼별 고유값&lt;/button&gt;
         &lt;button data-view=&quot;word-frequency&quot; aria-pressed=&quot;false&quot;&gt;단어빈도&lt;/button&gt;
       &lt;/nav&gt;
       &lt;div data-panel=&quot;overview&quot;&gt;
@@ -2404,15 +2398,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;span id=&quot;mock-rename-error&quot; class=&quot;preview-caption&quot; role=&quot;status&quot; hidden&gt;&lt;/span&gt;
           &lt;div class=&quot;preview-grid&quot;&gt;&lt;table id=&quot;mock-overview&quot; aria-label=&quot;컬럼요약&quot;&gt;&lt;/table&gt;&lt;/div&gt;
         &lt;/div&gt;
-      &lt;/div&gt;
-      &lt;div data-panel=&quot;numeric&quot; class=&quot;preview-grid&quot; hidden&gt;&lt;table id=&quot;mock-numeric&quot;&gt;&lt;/table&gt;&lt;/div&gt;
-      &lt;div data-panel=&quot;frequency&quot; hidden&gt;
-        &lt;div id=&quot;mock-frequency-tabs&quot; class=&quot;preview-tabs&quot; role=&quot;tablist&quot; aria-label=&quot;컬럼별 고유값&quot;&gt;&lt;/div&gt;
-        &lt;div id=&quot;mock-frequency-panel&quot; role=&quot;tabpanel&quot;&gt;
-          &lt;div class=&quot;mock-preprocess-heading&quot;&gt;
-            &lt;h2&gt;전처리&lt;/h2&gt;
-            &lt;button id=&quot;mock-preprocess-reset&quot; class=&quot;toolbar-button&quot; type=&quot;button&quot; disabled&gt;원본으로 초기화&lt;/button&gt;
-          &lt;/div&gt;
+        &lt;section id=&quot;mock-frequency-panel&quot; aria-label=&quot;고유값 및 전처리&quot; hidden&gt;
           &lt;div id=&quot;mock-preprocess-form&quot;&gt;
             &lt;label&gt;&lt;select id=&quot;mock-preprocess-operation&quot; aria-label=&quot;전처리 작업&quot;&gt;
               &lt;option value=&quot;replace&quot;&gt;값 치환&lt;/option&gt;&lt;option value=&quot;date-format&quot;&gt;날짜표시&lt;/option&gt;
@@ -2429,12 +2415,13 @@ html&gt;body{padding:0}&lt;/style&gt;
               &lt;option value=&quot;yyyy-mm-dd&quot;&gt;YYYY-MM-DD&lt;/option&gt;&lt;option value=&quot;mm-dd&quot;&gt;MM-DD&lt;/option&gt;&lt;option value=&quot;dd&quot;&gt;DD&lt;/option&gt;
             &lt;/select&gt;&lt;/label&gt;
             &lt;button id=&quot;mock-preprocess-apply&quot; type=&quot;button&quot; class=&quot;primary&quot; disabled&gt;적용&lt;/button&gt;
+            &lt;button id=&quot;mock-preprocess-reset&quot; class=&quot;toolbar-button&quot; type=&quot;button&quot; disabled&gt;원본으로 초기화&lt;/button&gt;
           &lt;/div&gt;
           &lt;p id=&quot;mock-preprocess-status&quot; class=&quot;preview-caption&quot; role=&quot;status&quot; hidden&gt;&lt;/p&gt;
           &lt;div id=&quot;mock-frequency-grid&quot; class=&quot;preview-grid&quot; tabindex=&quot;0&quot;&gt;
             &lt;table id=&quot;mock-frequency&quot; aria-label=&quot;고유값과 건수&quot;&gt;&lt;/table&gt;
           &lt;/div&gt;
-        &lt;/div&gt;
+        &lt;/section&gt;
       &lt;/div&gt;
       &lt;div data-panel=&quot;word-frequency&quot; hidden&gt;
         &lt;div id=&quot;eda-word-controls&quot; class=&quot;summary-setup&quot;&gt;
@@ -4289,9 +4276,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   let selectedAnalysis = null, analysisReady = false;
   const deleteConfirm = find(&#x27;#mock-delete-confirm&#x27;);
   const runEDA = find(&#x27;#run-mock-eda&#x27;);
-  const edaPicker = find(&#x27;#mock-eda-columns&#x27;);
   const error = find(&#x27;#mock-upload-error&#x27;);
-  const frequencyTabs = find(&#x27;#mock-frequency-tabs&#x27;);
   const frequencyPanel = find(&#x27;#mock-frequency-panel&#x27;);
   let frequencyIndex;
   const edaResults = find(&#x27;#mock-eda-results&#x27;);
@@ -4309,8 +4294,8 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   let sheetEdited = false;
   const dateDisplay = new Map();
   let columns = [];
-  let edaOverview = [], edaSelection = [], edaStarted = false;
-  const edaSelectionsBySheet = new Map();
+  let edaOverview = [], edaSelection = [], analysisColumns = [];
+  const analysisColumnsBySheet = new Map();
   let analysisEvidence = {};
   let summaryResult;
 
@@ -4364,13 +4349,13 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     previewPage = 1;
     sheetEdited = false;
     dateDisplay.clear();
+    frequencyIndex = undefined;
+    frequencyPanel.hidden = true;
+    edaSelection = columns.flatMap((name, index) =&gt; name.trim() === &#x27;등록번호&#x27; ? [] : [String(index)]);
+    analysisColumns = analysisColumnsBySheet.get(sheet.value) ?? edaSelection;
     resetPreprocessingControls();
     renderWorkingSheet();
-    frequencyIndex = undefined;
-    edaSelection = edaSelectionsBySheet.get(sheet.value)
-      ?? columns.flatMap((name, index) =&gt; name.trim() === &#x27;등록번호&#x27; ? [] : [String(index)]);
-    edaStarted = false;
-    renderEdaColumns();
+    runEDA.disabled = !edaSelection.length;
     edaResults.hidden = true;
     edaOverview = [];
     initializeSummary();
@@ -4392,9 +4377,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     const preview = rows.slice(start, end).map(row =&gt; columns.map((_, index) =&gt; row[index] ?? null));
     table(&#x27;#mock-data&#x27;, columns, preview, columns.map((_, index) =&gt; dateDisplay.get(String(index))));
     find(&#x27;#mock-data-grid&#x27;).scrollTop = 0;
-    find(&#x27;#mock-preview-note&#x27;).textContent = rows.length
-      ? &#x27;전체 &#x27; + format.format(rows.length) + &#x27;행 중 &#x27; + format.format(start + 1) + &#x27;–&#x27; + format.format(end) + &#x27;행&#x27;
-      : &#x27;선택한 시트에 데이터 행이 없습니다.&#x27;;
+    find(&#x27;#mock-preview-note&#x27;).textContent = rows.length ? &#x27;&#x27; : &#x27;선택한 시트에 데이터 행이 없습니다.&#x27;;
 
     const pager = find(&#x27;#mock-preview-pages&#x27;);
     pager.replaceChildren();
@@ -4445,7 +4428,6 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     clearFile.disabled = !source;
     sheet.disabled = !source;
     openSave.disabled = !source;
-    edaPicker.hidden = !source;
     runEDA.disabled = !source || !edaSelection.length;
     find(&#x27;.preview-counts&#x27;).hidden = !source;
     find(&#x27;#mock-data-grid&#x27;).hidden = !source;
@@ -4453,7 +4435,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   }
 
   function setWorkbook(next, activeSource) {
-    edaSelectionsBySheet.clear();
+    analysisColumnsBySheet.clear();
     wordSettingsBySheet.clear();
     workbook = next;
     source = activeSource;
@@ -4469,12 +4451,12 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     wordSettingsBySheet.clear();
     source = workbook = undefined;
     window.dispatchEvent(new CustomEvent(&#x27;mock-insights-source&#x27;));
-    rows = originalRows = columns = originalColumns = edaOverview = edaSelection = [];
+    rows = originalRows = columns = originalColumns = edaOverview = edaSelection = analysisColumns = [];
     sheetEdited = false;
     dateDisplay.clear();
+    frequencyIndex = undefined;
+    frequencyPanel.hidden = true;
     resetPreprocessingControls();
-    edaStarted = false;
-    edaPicker.open = false;
     analysisEvidence = {};
     initializeSummary();
     sheet.replaceChildren(new Option(&#x27;파일을 먼저 선택하세요&#x27;, &#x27;&#x27;));
@@ -4887,84 +4869,20 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     return chip;
   }
 
-  function renderEdaColumns() {
-    const toggle = (index, focusSummary) =&gt; {
-      if (edaSelection.includes(index)) edaSelection = edaSelection.filter(item =&gt; item !== index);
-      else edaSelection = [...edaSelection, index];
-      edaSelectionsBySheet.set(sheet.value, edaSelection);
-      renderEdaColumns();
-      if (focusSummary) edaPicker.querySelector(&#x27;summary&#x27;).focus();
-      else find(&#x27;#mock-eda-options&#x27;).children[Number(index)]?.focus();
-      initializeSummary(true);
-      if (edaStarted &amp;&amp; edaSelection.length) showEDA();
-      else {
-        edaResults.hidden = true;
-        edaOverview = [];
-        publishInsights();
-      }
-    };
-    const tags = find(&#x27;#mock-eda-tags&#x27;);
-    tags.replaceChildren(...edaSelection.map(index =&gt; removeChip(columns[index], () =&gt; toggle(index, true))));
-    if (!edaSelection.length) tags.textContent = &#x27;열 선택&#x27;;
-    find(&#x27;#mock-eda-options&#x27;).replaceChildren(...columns.map((name, index) =&gt; {
-      const id = String(index), option = document.createElement(&#x27;button&#x27;);
-      option.type = &#x27;button&#x27;;
-      option.textContent = name;
-      option.setAttribute(&#x27;aria-pressed&#x27;, edaSelection.includes(id));
-      option.onclick = () =&gt; toggle(id, false);
-      return option;
-    }));
-    if (!edaSelection.includes(frequencyIndex)) {
-      frequencyIndex = edaSelection[0];
+  function selectOverviewColumn(index) {
+    const changed = frequencyIndex !== index;
+    frequencyIndex = index;
+    for (const row of find(&#x27;#mock-overview&#x27;).tBodies[0].rows) {
+      row.setAttribute(&#x27;aria-current&#x27;, row.dataset.column === index);
+    }
+    frequencyPanel.setAttribute(&#x27;aria-label&#x27;, columns[index] + &#x27; · 고유값 및 전처리&#x27;);
+    frequencyPanel.hidden = false;
+    if (changed) {
+      find(&#x27;#mock-frequency-grid&#x27;).scrollTop = 0;
       resetPreprocessingControls();
     }
-    frequencyTabs.replaceChildren(...edaSelection.map(index =&gt; {
-      const tab = document.createElement(&#x27;button&#x27;);
-      tab.type = &#x27;button&#x27;;
-      tab.id = &#x27;mock-frequency-tab-&#x27; + index;
-      tab.textContent = columns[index];
-      tab.dataset.column = index;
-      tab.setAttribute(&#x27;role&#x27;, &#x27;tab&#x27;);
-      tab.setAttribute(&#x27;aria-controls&#x27;, frequencyPanel.id);
-      tab.onclick = () =&gt; selectFrequencyTab(index);
-      return tab;
-    }));
-    updateFrequencyTabState();
-    runEDA.disabled = !edaSelection.length;
-  }
-
-  function updateFrequencyTabState() {
-    for (const tab of frequencyTabs.children) {
-      const selected = tab.dataset.column === frequencyIndex;
-      tab.setAttribute(&#x27;aria-selected&#x27;, selected);
-      tab.tabIndex = selected ? 0 : -1;
-    }
-    if (frequencyIndex === undefined) frequencyPanel.removeAttribute(&#x27;aria-labelledby&#x27;);
-    else frequencyPanel.setAttribute(&#x27;aria-labelledby&#x27;, &#x27;mock-frequency-tab-&#x27; + frequencyIndex);
-  }
-
-  function selectFrequencyTab(index) {
-    frequencyIndex = index;
-    updateFrequencyTabState();
-    find(&#x27;#mock-frequency-grid&#x27;).scrollTop = 0;
-    resetPreprocessingControls();
     frequencies();
   }
-
-  frequencyTabs.onkeydown = event =&gt; {
-    const tabs = [...frequencyTabs.children], current = tabs.indexOf(event.target);
-    if (current &lt; 0) return;
-    const next = {
-      ArrowLeft: (current - 1 + tabs.length) % tabs.length,
-      ArrowRight: (current + 1) % tabs.length,
-      Home: 0,
-      End: tabs.length - 1
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    selectFrequencyTab(tabs[next].dataset.column);
-    tabs[next].focus();
-  };
 
   function frequencies() {
     if (frequencyIndex === undefined) return;
@@ -5161,7 +5079,6 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   prepReset.onclick = () =&gt; {
     rows = originalRows;
     columns = originalColumns;
-    renderEdaColumns();
     sheetEdited = false;
     dateDisplay.clear();
     resetPreprocessingControls();
@@ -5220,14 +5137,14 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     updateMetricField();
   }
   function renderGroups() {
-    available.hidden = !source || !edaSelection.length || wordFrequencyMode();
+    available.hidden = !source || !analysisColumns.length || wordFrequencyMode();
     if (!wordFrequencyMode() || !source) summaryWordTabs.hidden = true;
     if (wordFrequencyMode()) return;
     const pearson = pearsonMode();
     if (!pearson) groupPicker.open = false;
     if (matrixMode()) {
       available.setAttribute(&#x27;aria-label&#x27;, &#x27;분석에 사용할 열&#x27;);
-      available.replaceChildren(...edaSelection.map(index =&gt; {
+      available.replaceChildren(...analysisColumns.map(index =&gt; {
         const tag = document.createElement(&#x27;span&#x27;);
         tag.className = &#x27;review-chip&#x27;;
         tag.textContent = columns[index];
@@ -5287,7 +5204,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       label.append(input, name);
       return label;
     };
-    const order = [...selection, ...edaSelection.filter(index =&gt; !selection.includes(index))];
+    const order = [...selection, ...analysisColumns.filter(index =&gt; !selection.includes(index))];
     const controls = order.map(index =&gt; {
       const checked = selection.includes(index);
       const label = checkbox(columns[index], index, checked, atLimit &amp;&amp; !checked, () =&gt; toggleGroup(index));
@@ -5332,13 +5249,13 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       label.addEventListener(&#x27;click&#x27;, event =&gt; {if (moved) event.preventDefault();}, true);
       return label;
     });
-    if (summarySource.value === &#x27;columns&#x27; &amp;&amp; edaSelection.length) {
-      const all = checkbox(&#x27;전체 선택&#x27;, &#x27;all&#x27;, selection.length === edaSelection.length, false, checked =&gt; {
-        selectedColumns = checked ? edaSelection.slice() : [];
+    if (summarySource.value === &#x27;columns&#x27; &amp;&amp; analysisColumns.length) {
+      const all = checkbox(&#x27;전체 선택&#x27;, &#x27;all&#x27;, selection.length === analysisColumns.length, false, checked =&gt; {
+        selectedColumns = checked ? analysisColumns.slice() : [];
         renderGroups();
         updateMetricField();
       });
-      all.firstElementChild.indeterminate = selection.length &gt; 0 &amp;&amp; selection.length &lt; edaSelection.length;
+      all.firstElementChild.indeterminate = selection.length &gt; 0 &amp;&amp; selection.length &lt; analysisColumns.length;
       controls.unshift(all);
     }
     available.replaceChildren(...controls);
@@ -5394,8 +5311,8 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
         if (ids.includes(prior)) control.value = prior;
       };
       if (pair) {
-        fill(matrixRow, edaSelection);
-        fill(matrixCol, edaSelection.filter(id =&gt; id !== matrixRow.value));
+        fill(matrixRow, analysisColumns);
+        fill(matrixCol, analysisColumns.filter(id =&gt; id !== matrixRow.value));
       }
       methodPicker.open = false;
       find(&#x27;#summary-method-tags&#x27;).textContent = &#x27;선택 안 함&#x27;;
@@ -5477,7 +5394,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     wordChartLimit.parentElement.hidden = true;
     summaryResult = undefined;
     analysisEvidence = {};
-    const showControls = Boolean(source &amp;&amp; edaSelection.length);
+    const showControls = Boolean(source &amp;&amp; analysisColumns.length);
     find(&#x27;#analysis-inputs&#x27;).hidden = !showControls;
     available.hidden = !showControls;
     find(&#x27;#analysis-example&#x27;).hidden = !!source;
@@ -5486,10 +5403,10 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     }
     find(&#x27;#review-chart-empty&#x27;).hidden = false;
     find(&#x27;#summary-chart-note&#x27;).hidden = true;
-    const options = edaSelection.map(index =&gt; [columns[index], index]);
+    const options = analysisColumns.map(index =&gt; [columns[index], index]);
     updateWordColumns();
     if (source &amp;&amp; !wordPanel.hidden) renderWordEditor();
-    selectedColumns = keepDraft ? selectedColumns.filter(index =&gt; edaSelection.includes(index)) : [];
+    selectedColumns = keepDraft ? selectedColumns.filter(index =&gt; analysisColumns.includes(index)) : [];
 
     numericOptions = options.filter(([, index]) =&gt;
       preprocessingColumnType(rows.map(row =&gt; row[index]).filter(value =&gt; !missing(value))) === &#x27;number&#x27;);
@@ -5501,7 +5418,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     }
     updateMetricField();
     status.textContent = !source ? &#x27;엑셀 파일을 열거나 예시 데이터로 시작하세요.&#x27;
-      : !edaSelection.length ? &#x27;EDA/전처리 탭에서 분석에 사용할 열을 선택해 주세요.&#x27; : &#x27;&#x27;;
+      : !analysisColumns.length ? &#x27;현재 시트에 분석할 열이 없습니다.&#x27; : &#x27;&#x27;;
     if (showControls &amp;&amp; wordFrequencyMode()) showAppliedWordFrequency();
   }
 
@@ -5513,7 +5430,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       return;
     }
     const method = matches[0][0];
-    const exact = edaSelection.map(index =&gt; ({name: columns[index], index, position: request.indexOf(columns[index])}))
+    const exact = analysisColumns.map(index =&gt; ({name: columns[index], index, position: request.indexOf(columns[index])}))
       .filter(item =&gt; item.position &gt;= 0)
       .sort((a,b) =&gt; a.position - b.position || b.name.length - a.name.length);
     const fields = exact.filter((item, index) =&gt; !exact.slice(0, index).some(previous =&gt;
@@ -5614,7 +5531,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   function createColumnSummary() {
     const selected = selectedMethods();
     const indices = activeColumns();
-    const allSelected = indices.length === edaSelection.length;
+    const allSelected = indices.length === analysisColumns.length;
     const numeric = new Set(numericOptions.map(([, index]) =&gt; index));
     const records = indices.flatMap(index =&gt; {
       const valid = rows.map(row =&gt; row[index])
@@ -5696,7 +5613,8 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   const renameError = find(&#x27;#mock-rename-error&#x27;);
 
   function renderOverview(overview) {
-    table(&#x27;#mock-overview&#x27;, [&#x27;열 이름&#x27;, &#x27;유형&#x27;, &#x27;결측값&#x27;, &#x27;결측률 (%)&#x27;, &#x27;고유값&#x27;], overview);
+    table(&#x27;#mock-overview&#x27;, [&#x27;열 이름&#x27;, &#x27;유형&#x27;, &#x27;결측값&#x27;, &#x27;결측률 (%)&#x27;, &#x27;고유값&#x27;, &#x27;건수&#x27;, &#x27;평균&#x27;,
+      &#x27;중앙값&#x27;, &#x27;최빈값&#x27;, &#x27;표준편차&#x27;, &#x27;최소값&#x27;, &#x27;25%&#x27;, &#x27;50%&#x27;, &#x27;75%&#x27;, &#x27;최대값&#x27;], overview);
     notice(renameError, &#x27;&#x27;);
     renameButton.disabled = true;
     const overviewTable = find(&#x27;#mock-overview&#x27;);
@@ -5712,7 +5630,17 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       field.value = columns[id];
       field.dataset.columnIndex = id;
       field.setAttribute(&#x27;aria-label&#x27;, columns[id] + &#x27; 열 이름&#x27;);
-      body.rows[row].cells[0].replaceChildren(field);
+      const target = body.rows[row];
+      target.dataset.column = id;
+      target.tabIndex = 0;
+      target.setAttribute(&#x27;aria-controls&#x27;, frequencyPanel.id);
+      target.onclick = () =&gt; selectOverviewColumn(id);
+      target.onkeydown = event =&gt; {
+        if (event.target !== target || ![&#x27;Enter&#x27;, &#x27; &#x27;].includes(event.key)) return;
+        event.preventDefault();
+        selectOverviewColumn(id);
+      };
+      target.cells[0].replaceChildren(field);
     });
   }
 
@@ -5743,7 +5671,6 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     }
     columns = next;
     sheetEdited = true;
-    renderEdaColumns();
     refreshAfterPreprocessing(&#x27;&#x27;);
   };
   renameForm.onkeydown = event =&gt; {
@@ -5752,17 +5679,15 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
 
   function showEDA() {
     if (!edaSelection.length) return;
-    edaStarted = true;
     const overview = [];
-    const numeric = [];
     for (const index of edaSelection) {
       const name = columns[index];
       const values = rows.map(row =&gt; row[index]).filter(value =&gt; !missing(value));
       const type = preprocessingColumnType(values);
       const typeLabel = {number: &#x27;숫자&#x27;, date: &#x27;날짜&#x27;, boolean: &#x27;논리값&#x27;, text: &#x27;텍스트/범주&#x27;, empty: &#x27;빈 열&#x27;}[type];
       const missingCount = rows.length - values.length;
-      overview.push([name, typeLabel, missingCount, rows.length ? missingCount / rows.length * 100 : 0,
-        new Set(values.map(keyOf)).size]);
+      const stats = [name, typeLabel, missingCount, rows.length ? missingCount / rows.length * 100 : 0,
+        new Set(values.map(keyOf)).size];
       if (type === &#x27;number&#x27;) {
         const average = values.reduce((sum, value) =&gt; sum + value, 0) / values.length;
         const std = values.length &gt; 1
@@ -5774,14 +5699,15 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
           return values[lower] + (values[Math.ceil(offset)] - values[lower]) * (offset - lower);
         };
         const median = percentile(.5);
-        numeric.push([name, values.length, average, median, smallestMode(values), std, values[0],
-          percentile(.25), median, percentile(.75), values.at(-1)]);
+        stats.push(values.length, average, median, smallestMode(values), std, values[0],
+          percentile(.25), median, percentile(.75), values.at(-1));
+      } else {
+        stats.push(...Array(10).fill(null));
       }
+      overview.push(stats);
     }
     renderOverview(overview);
-    table(&#x27;#mock-numeric&#x27;, [&#x27;열&#x27;, &#x27;건수&#x27;, &#x27;평균&#x27;, &#x27;중앙값&#x27;, &#x27;최빈값&#x27;, &#x27;표준편차&#x27;,
-      &#x27;최소값&#x27;, &#x27;25%&#x27;, &#x27;50%&#x27;, &#x27;75%&#x27;, &#x27;최대값&#x27;], numeric);
-    frequencies();
+    selectOverviewColumn(edaSelection.includes(frequencyIndex) ? frequencyIndex : edaSelection[0]);
     edaResults.hidden = false;
     edaOverview = overview.slice(0, 12).map(([name, type, missing, rate, unique]) =&gt;
       ({&#x27;열&#x27;: name, &#x27;유형&#x27;: type, &#x27;결측값&#x27;: missing, &#x27;결측률 (%)&#x27;: rate, &#x27;고유값&#x27;: unique}));
@@ -6852,7 +6778,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
     window.dispatchEvent(new CustomEvent(&#x27;mock-summary-chart&#x27;, {detail:{...detail,allowAxisSwap:true}}));
   }
   function analysisSettings(mode, selected, methods = [], comparison = null) {
-    return {mode, columns:[...selected], eligible:edaSelection.map(index =&gt; columns[index]), methods:[...methods], comparison};
+    return {mode, columns:[...selected], eligible:analysisColumns.map(index =&gt; columns[index]), methods:[...methods], comparison};
   }
 
   function canSaveAnalysis() {
@@ -6914,9 +6840,9 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       return String(index);
     });
     const picked = indices(spec.columns);
-    edaSelection = indices(spec.eligible.filter(name =&gt; columns.includes(name)));
-    edaSelectionsBySheet.set(sheet.value, edaSelection);
-    renderEdaColumns();
+    analysisColumns = [...new Set([...indices(spec.eligible.filter(name =&gt; columns.includes(name))), ...picked,
+      ...(spec.comparison == null ? [] : indices([spec.comparison]))])];
+    analysisColumnsBySheet.set(sheet.value, analysisColumns);
     initializeSummary();
     summarySource.value = spec.mode;
     selectedColumns = picked;
@@ -7239,7 +7165,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   function answerQuestion(stage, request) {
     const guide = /어떻게|방법|순서|가이드|how (do|can|to)/i.test(request);
     if (guide) return {data:&#x27;파일을 열고 시트를 선택한 뒤 미리보기에서 열 이름과 행 수를 확인하세요.&#x27;,
-      eda:&#x27;분석할 열을 선택하고 EDA 실행을 누르세요. 결측값과 고유값 빈도를 살펴본 뒤 대상 열과 전처리 방법을 선택하세요.&#x27;,
+      eda:&#x27;EDA 실행을 누르고 컬럼요약에서 열의 행을 선택하세요. 아래에서 고유값과 건수를 확인하고 전처리 방법을 선택할 수 있습니다.&#x27;,
       chart:&#x27;그룹 기준과 집계 방법을 고른 뒤 요약표를 만드세요. 차트 유형과 축을 선택하거나 인사이트에 원하는 표와 차트를 요청하세요.&#x27;}[stage];
     if (!source) return &#x27;적재에서 파일과 시트를 먼저 선택해 주세요.&#x27;;
     if (/현재 시트 요약/.test(request)) return sheetDescription();
@@ -7250,7 +7176,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
       return targets.filter(i =&gt; i != null).map(i =&gt; inspectColumn(i,request)).join(&#x27;\n&#x27;) || &#x27;분석할 열을 선택해 주세요.&#x27;;
     }
     if (stage !== &#x27;chart&#x27;) return stage === &#x27;data&#x27; ? sheetDescription() :
-      &#x27;선택한 열은 &#x27; + (edaSelection.map(i =&gt; columns[i]).join(&#x27;, &#x27;) || &#x27;없음&#x27;) + &#x27;입니다. 결측값이나 고유값 빈도를 질문할 수 있습니다.&#x27;;
+      &#x27;EDA 대상 열은 &#x27; + (edaSelection.map(i =&gt; columns[i]).join(&#x27;, &#x27;) || &#x27;없음&#x27;) + &#x27;입니다. 결측값이나 고유값 빈도를 질문할 수 있습니다.&#x27;;
 
     const change = /만들|만드|그려|그리|바꿔|바꾸|변경|생성|적용|해줘|해\s*줘|그려|create|draw|change/i.test(request);
     if (/색|파란|파랑|초록|주황|제목|#[\da-f]{6}/i.test(request)) return chartStyle(request, change);
@@ -8567,13 +8493,17 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
 #data-preview-mock .preview-tabs {border-bottom:1px solid #e5e1df;gap:var(--style-gap);}
 #data-preview-mock .preview-tabs button {padding:0;}
 #data-preview-mock .preview-tabs :is([aria-pressed=true],[aria-selected=true]) {border-bottom-color:var(--accent);color:var(--accent);}
-#data-preview-mock #mock-frequency-tabs {margin:0 0 var(--style-gap);}
-#mock-frequency-tabs button {max-width:100%;overflow-wrap:anywhere;}
-#data-preview-mock :is(.mock-preprocess-heading,#mock-preprocess-form) {
+#data-preview-mock #mock-frequency-panel {margin-top:var(--style-gap);}
+#data-preview-mock #mock-overview tbody tr {cursor:pointer;}
+#mock-preview-note:empty {display:none;}
+#data-preview-mock #mock-overview tbody tr[aria-current=true] td {background:rgba(255,255,0,.5);}
+#data-preview-mock #mock-overview tbody tr:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+#data-preview-mock #mock-overview :is(th,td):nth-child(n+3) {text-align:right;}
+#data-preview-mock #mock-preprocess-form {
   display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px;
 }
-#data-preview-mock .mock-preprocess-heading {justify-content:space-between;}
-#data-preview-mock .mock-preprocess-heading h2,#data-preview-mock #mock-preprocess-form .primary {margin:0;}
+#data-preview-mock #mock-preprocess-reset {margin-inline-start:auto;}
+#data-preview-mock #mock-preprocess-form .primary {margin:0;}
 #mock-preprocess-form label {display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;}
 #mock-preprocess-form label :is(select,input) {min-width:0;max-width:100%;}
 #mock-preprocess-form input {width:150px;padding-inline:8px;background:var(--fill);border:1px solid var(--rule);}
@@ -8634,7 +8564,7 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
   #data-preview-mock [data-summary-controls=&quot;manual&quot;] .summary-setup {grid-template-columns:minmax(0,1fr);}
 }
 .review-tags {width:100%;margin-bottom:8px;}
-.review-tags,:is(#review-group-picker,#mock-eda-columns)&gt;summary {border:1px solid #dedad7;border-radius:var(--style-radius);background:#f7f6f5;min-height:var(--style-control-height);padding:2px 5px;box-sizing:border-box;}
+.review-tags,#review-group-picker&gt;summary {border:1px solid #dedad7;border-radius:var(--style-radius);background:#f7f6f5;min-height:var(--style-control-height);padding:2px 5px;box-sizing:border-box;}
 .review-tags,#review-group-tags {display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;}
 .review-tags {height:var(--style-control-height);}
 #review-group-tags {flex-wrap:wrap;overflow:visible;padding-block:1px;}
@@ -8652,19 +8582,23 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
 #review-available .summary-column-check[data-reorder] {cursor:grab;user-select:none;}
 #review-available .summary-column-check[data-drop=before] {box-shadow:inset 3px 0 #112c61;}
 #review-available .summary-column-check[data-drop=after] {box-shadow:inset -3px 0 #112c61;}
-#data-preview-mock .mock-eda-controls {display:flex;align-items:start;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
-#data-preview-mock .mock-eda-controls .primary {margin:0;white-space:nowrap;}
-#mock-eda-columns {flex:1 1 min(100%,180px);min-width:0;}
-#mock-eda-tags {display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
-:is(#review-group-picker,#mock-eda-columns) {position:relative;}
-:is(#review-group-picker,#mock-eda-columns)&gt;summary {display:flex;align-items:center;justify-content:space-between;gap:5px;cursor:pointer;list-style:none;}
-:is(#review-group-picker,#mock-eda-columns)&gt;summary::-webkit-details-marker {display:none;}
+#data-preview-mock .mock-workflow-header {display:flex;flex-wrap:wrap;align-items:center;gap:var(--style-gap);border-bottom:1px solid #e5e1df;margin-bottom:var(--style-gap);}
+#data-preview-mock .mock-workflow-header [data-main-tabs] {flex:1 1 auto;border:0;margin:0;}
+#data-preview-mock .mock-workflow-actions {display:flex;align-items:center;justify-content:end;gap:var(--style-gap);margin-inline-start:auto;}
+#data-preview-mock #run-mock-eda {margin:0;white-space:nowrap;}
+#data-preview-mock .mock-workflow-header:not(:has([data-view=&quot;eda&quot;][aria-pressed=&quot;true&quot;])) #run-mock-eda {display:none;}
+@media (max-width:350px) {
+  #data-preview-mock .insights-closed .mock-workflow-header:has([data-view=&quot;eda&quot;][aria-pressed=&quot;true&quot;]) .mock-workflow-actions {flex-basis:100%;order:-1;}
+}
+#review-group-picker {position:relative;}
+#review-group-picker&gt;summary {display:flex;align-items:center;justify-content:space-between;gap:5px;cursor:pointer;list-style:none;}
+#review-group-picker&gt;summary::-webkit-details-marker {display:none;}
 #review-group-picker.drag-over&gt;summary {outline:2px solid var(--accent);outline-offset:-2px;}
 #data-preview-mock .review-chip button {background:none;color:inherit;border:none;min-height:18px;height:18px;padding:0 2px;}
-:is(#review-group-options,#mock-eda-options) {display:grid;position:absolute;inset-inline:0;top:100%;z-index:5;max-height:200px;overflow:auto;background:#fff;border:1px solid #dedad7;border-radius:var(--style-radius);padding:3px;}
-:is(#review-group-options,#mock-eda-options) button {text-align:left;border:0;background:white;}
-:is(#review-group-options,#mock-eda-options) button:hover {background:var(--fill);}
-:is(#review-group-options,#mock-eda-options) button[aria-pressed=true] {background:var(--style-active-fill);color:#fff;}
+#review-group-options {display:grid;position:absolute;inset-inline:0;top:100%;z-index:5;max-height:200px;overflow:auto;background:#fff;border:1px solid #dedad7;border-radius:var(--style-radius);padding:3px;}
+#review-group-options button {text-align:left;border:0;background:white;}
+#review-group-options button:hover {background:var(--fill);}
+#review-group-options button[aria-pressed=true] {background:var(--style-active-fill);color:#fff;}
 #data-preview-mock :is(.review-analysis .summary-heading,.review-group-field) {
   display:grid;grid-template-columns:5em minmax(0,1fr);align-items:center;gap:var(--style-gap);margin-bottom:var(--style-gap);
 }
@@ -8723,14 +8657,14 @@ t.sheetStubs=true}if(t.type==&quot;array&quot;){t.type=&quot;binary&quot;;var a=
 #data-preview-mock .review-insight-heading {margin:0 0 8px;color:var(--accent);height:var(--style-control-height);align-items:center;}
 .review-insight-heading span {align-self:stretch;display:flex;align-items:center;border-bottom:2px solid var(--accent);}
 #data-preview-mock #review-close-insight {height:15px;min-height:15px;line-height:1;width:20px;padding:0;}
-#review-open-insight {position:absolute;right:var(--style-padding);top:calc(var(--style-padding) + var(--style-control-height) + var(--style-gap));z-index:2;white-space:nowrap;}
+#review-open-insight {white-space:nowrap;}
 #review-open-insight span {margin-right:4px;}
 #data-preview-mock .review-insight-tabs {margin:var(--style-gap) 0;}
 #data-preview-mock .insight-settings {padding:0;border:0;}
 .review-insight-tabs + p + .insight-settings .insight-tabs {display:none;}
 #data-preview-mock .insight-history {display:flex;flex-wrap:wrap;gap:8px;}
 #data-preview-mock .insight-history label {flex:0 0 100%;width:100%;}
-#data-preview-mock .mock-workspace.insights-closed {grid-template-columns:minmax(0,1fr) 20px;}
+#data-preview-mock .mock-workspace.insights-closed {grid-template-columns:minmax(0,1fr);}
 .insights-closed .workspace-right,.insights-closed #mock-workspace-divider {display:none!important;}
 @media(max-width:900px) {
  #data-preview-mock .mock-workspace.insights-closed {grid-template-columns:minmax(0,1fr);}

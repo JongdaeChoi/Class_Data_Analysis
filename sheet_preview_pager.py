@@ -22,7 +22,9 @@ def _preview_pager():
                 const nav = parentElement.querySelector('nav');
                 const {page, count} = data;
                 const previous = nav.dataset.page;
+                if (Number(previous) === page && Number(nav.dataset.count) === count) return;
                 nav.dataset.page = page;
+                nav.dataset.count = count;
                 if (previous && Number(previous) !== page) {
                     requestAnimationFrame(() => {
                         const scroll = nav.ownerDocument.querySelector('.st-key-sheet-preview-grid .dvn-scroller');

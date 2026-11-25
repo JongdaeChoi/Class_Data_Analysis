@@ -13,17 +13,12 @@ def summary_chart_columns():
 
 def split_columns(name, label, ratio, storage_key, *, collapsible=False):
     left, divider, right = st.columns([ratio, 1, 100 - ratio], gap=None)
-    toggle = """
-        <button type="button" class="workspace-pane-toggle" data-pane-toggle="expand" aria-expanded="false"
-                aria-label="인사이트 펼치기" title="인사이트 펼치기"><span aria-hidden="true">‹</span> 인사이트</button>
-    """ if collapsible else ""
     styles = SPLIT_STYLES if collapsible else ""
     divider.html(styles + f"""
         <div role="separator" tabindex="0" class="workspace-split-grip"
              data-split="{name}" data-ratio="{ratio}" data-storage-key="{storage_key}"
              aria-label="{label}" aria-orientation="vertical" aria-valuemin="25"
              aria-valuemax="78" aria-valuenow="{ratio}"></div>
-        {toggle}
     """ + SPLIT_SCRIPT, unsafe_allow_javascript=True)
     return left, right
 
@@ -76,17 +71,16 @@ SPLIT_STYLES = """
                         font: inherit; line-height: 1; cursor: pointer;
                     }
                     .workspace-pane-toggle[data-pane-toggle="expand"] {
-                        position: absolute; top: var(--page-tab-height); inset-inline-end: 0; z-index: 2;
                         display: none; width: max-content; white-space: nowrap;
                     }
                     [data-pane-collapsed] .workspace-pane-toggle[data-pane-toggle="expand"] {
                         display: inline-flex; align-items: center; gap: 6px;
                     }
                     [data-pane-collapsed]:has(> [data-testid="stColumn"]:nth-child(2) .workspace-split-grip) {
-                        grid-template-columns: minmax(0, 1fr) 20px;
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 0;
                     }
-                    [data-pane-collapsed] > [data-testid="stColumn"]:nth-child(3) { display: none; }
-                    [data-pane-collapsed] > [data-testid="stColumn"]:nth-child(2) .workspace-split-grip { visibility: hidden; }
+                    [data-pane-collapsed] > [data-testid="stColumn"]:nth-child(n+2) { display: none; }
                     @media (min-width: 901px) {
                         [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(2) .workspace-split-grip[data-split="work"])
                             > [data-testid="stColumn"]:not(:nth-child(2)) {
@@ -99,11 +93,8 @@ SPLIT_STYLES = """
                             gap: 16px;
                         }
                         .workspace-split-grip[data-split="work"] { display: none; }
-                        [data-testid="stHorizontalBlock"]:not([data-pane-collapsed]):has(> [data-testid="stColumn"]:nth-child(2) .workspace-split-grip[data-split="work"])
+                        [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(2) .workspace-split-grip[data-split="work"])
                             > [data-testid="stColumn"]:nth-child(2) { display: none; }
-                        .workspace-pane-toggle[data-pane-toggle="expand"] {
-                            position: static; margin-inline-start: auto;
-                        }
                     }
                     @container (max-width: 579px) {
                         [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(2) .workspace-split-grip[data-split="summary-chart"]) {

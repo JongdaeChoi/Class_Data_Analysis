@@ -148,6 +148,7 @@ def load_source(name, fingerprint, read_content, *, saved=False):
         state.source_id = source_id
         state.raw = raw
         state.working = raw
+        state.analysis_columns = analysis_columns_for_sheet()
         state.raw_date_formats = date_formats
         state.date_formats = date_formats
         state.eda = False
@@ -198,7 +199,7 @@ def choose_saved_analysis():
         state.workflow_stage = "데이터 분석"
 
 
-def workbook_toolbar(preview):
+def workbook_toolbar(load_tab):
     state = st.session_state
     finish_sheet_save()
     if not state.get("default_workbook_checked"):
@@ -232,10 +233,14 @@ def workbook_toolbar(preview):
     if list_cell.button("저장 목록", width="stretch"):
         state.pop("saved_delete_request", None)
         saved_workbook_manager()
+    loading = None
     if state.get("default_workbook_loading") and upload is None:
-        preview.info("기본 파일 불러오는 중…")
+        loading = load_tab.empty()
+        loading.info("기본 파일 불러오는 중…")
     with sheet_cell:
         has_source = load_toolbar_sheet(upload)
+    if loading is not None:
+        loading.empty()
     if state.pop("default_workbook_loading", False) and not has_source:
         state.saved_source = None
     history = state.get("analysis_history", {}) if has_source else {}
@@ -647,10 +652,9 @@ def current_sheet_preview():
         if state.source_version == version:
             state.sheet_preview_position = (version, target)
 
-    st.subheader("미리보기")
     st.html(f"""
         <style>
-            .preview-counts {{ display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding-block-start: 16px; }}
+            .preview-counts {{ display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }}
             .preview-counts > div {{ display: flex; align-items: baseline; gap: 8px; flex: 1 0 9rem; }}
             .preview-counts dt, .preview-counts dd {{ margin: 0; line-height: 1.5; }}
             .preview-counts dd {{ font-weight: 600; font-variant-numeric: tabular-nums; }}
@@ -668,9 +672,7 @@ def current_sheet_preview():
                    height=height, row_height=32, key=f"sheet_preview_{version}")
     if page_count > 1:
         show_preview_pager(page, page_count, change_page)
-    if total:
-        st.caption(f"전체 {total:,}행 중 {start + 1:,}–{end:,}행")
-    else:
+    if not total:
         st.caption("선택한 시트에 데이터 행이 없습니다.")
 
 
@@ -688,14 +690,36 @@ def cached_calculation(name, key, calculate, *args):
     return result
 
 
+def eda_columns():
+    state = st.session_state
+    return [name for original, name in zip(state.raw.columns, state.working.columns)
+            if original.strip() != "등록번호"]
+
+
+def analysis_columns_for_sheet():
+    state = st.session_state
+    selection_id = (*state.workbook_id, state.source_id[1])
+    stored = state.get("analysis_columns_by_sheet", {}).get(selection_id)
+    if stored is None:
+        return eda_columns()
+    working_names = dict(zip(state.raw.columns, state.working.columns))
+    return [working_names[name] for name in stored if name in working_names]
+
+
+def remember_analysis_columns(columns):
+    state = st.session_state
+    selection_id = (*state.workbook_id, state.source_id[1])
+    original_names = dict(zip(state.working.columns, state.raw.columns))
+    state.setdefault("analysis_columns_by_sheet", {})[selection_id] = [original_names[name] for name in columns]
+    state.analysis_columns = columns
+
+
 def remap_column_selections(mapping):
     state = st.session_state
     version = state.source_version
     summary_key = f"summary_{version}_"
-    analysis_key = f"analysis_columns_{version}"
-    selected = [mapping.get(name, name) for name in state.analysis_columns]
+    state.analysis_columns = [mapping.get(name, name) for name in state.analysis_columns]
     updates = state.get("analysis_widget_updates", {}).copy()
-    updates[analysis_key] = selected
     for suffix in ("raw_columns", "stat_columns", "groups", "corr_columns"):
         key = summary_key + suffix
         if key in state:
@@ -801,65 +825,68 @@ def numeric_overview(frame, statistics):
 
 def eda_preprocessing_panel():
     state = st.session_state
-    columns = None
-    with st.container(key="eda-panel-heading"):
-        st.subheader("EDA")
-    selections = state.get("analysis_columns_by_sheet", {})
-    selection_id = (*state.workbook_id, state.source_id[1])
-    default_columns = [name for name in state.working.columns if name.strip() != "등록번호"]
-    working_names = dict(zip(state.raw.columns, state.working.columns))
-    original_names = dict(zip(state.working.columns, state.raw.columns))
-    default_selection = (
-        [working_names[name] for name in selections[selection_id] if name in working_names]
-        if selection_id in selections else default_columns
-    )
-    column_cell, eda_cell = st.columns([8, 1], vertical_alignment="bottom")
-    with column_cell, st.container(key="eda-analysis-columns"):
-        selected = st.multiselect(
-            "분석에 사용할 열", state.working.columns,
-            default=default_selection,
-            key=f"analysis_columns_{state.source_version}", wrap=True, label_visibility="collapsed",
+    selected = eda_columns()
+    if not state.eda or not selected:
+        return None
+
+    frame = state.working[selected]
+    eda_key = tuple(selected)
+    columns, statistics = cached_calculation("eda_statistics", eda_key, profile, frame)
+    if state.get("eda_result_tab") not in ("컬럼요약", WORD_FREQUENCY):
+        state.eda_result_tab = "컬럼요약"
+    with st.container(key="eda-results"):
+        overview_tab, words_tab = st.tabs(["컬럼요약", WORD_FREQUENCY], key="eda_result_tab", on_change="rerun")
+        with st.container(horizontal=True, vertical_alignment="center", key="eda-overview-toolbar"):
+            edit_columns = st.toggle("열 이름·유형 편집", key=f"eda_edit_columns_{state.source_version}")
+    with overview_tab:
+        numeric = cached_calculation("eda_numeric_overview", eda_key, numeric_overview, frame, statistics)
+        overview = columns.merge(numeric, on="열", how="left", validate="one_to_one")
+        frequency_key = f"frequency_{state.source_version}"
+        name = state.get(frequency_key)
+        if name not in selected:
+            name = state[frequency_key] = selected[0]
+        with st.container(key="eda-overview-grid"):
+            if edit_columns:
+                edit_column_overview(overview)
+            else:
+                display = overview.rename(columns={"열": "열 이름"})
+                display["유형"] = display["유형"].replace({"텍스트/범주": "텍스트"})
+                grid_key = f"eda_overview_{state.source_version}_{state.revision}"
+                selected_row = selected.index(name)
+
+                def select_overview_row():
+                    cells = state[grid_key].selection.cells
+                    if cells and 0 <= cells[0][0] < len(selected):
+                        state[frequency_key] = selected[cells[0][0]]
+
+                number_formats = {
+                    column: lambda value: str(value).removesuffix(".0")
+                    for column in display.select_dtypes(include="number")
+                }
+                styled = display.style.format(number_formats, na_rep="None").set_properties(
+                    subset=pd.IndexSlice[[display.index[selected_row]], :],
+                    **{"background-color": "rgba(255, 255, 0, 0.5)"},
+                )
+                st.dataframe(
+                    styled, hide_index=True, key=grid_key,
+                    on_select=select_overview_row, selection_mode="single-cell",
+                    selection_default={"selection": {"cells": [(selected_row, "열 이름")]}},
+                    column_config={"열 이름": st.column_config.TextColumn(width=250)},
+                )
+
+        counts = cached_calculation(
+            "eda_frequency", (eda_key, name), lambda series: series.value_counts(dropna=True), frame[name],
         )
-    selections[selection_id] = [original_names[name] for name in selected]
-    state.analysis_columns = selected
-    state.analysis_columns_by_sheet = selections
+        frequency = counts[counts.gt(0)].rename("건수").rename_axis("값").reset_index()
+        missing_count = int(frame[name].isna().sum())
+        date_style = state.date_formats.get(name)
+        preprocessing_controls(name)
+        with st.container(key="eda-frequency-grid"):
+            show_frequency_table(frequency, missing_count, date_style, name)
 
-    if eda_cell.button("EDA 실행", type="primary", width="stretch", disabled=not selected):
-        state.eda = True
-    if state.eda and selected:
-        frame = state.working[selected]
-        eda_key = tuple(selected)
-        columns, statistics = cached_calculation("eda_statistics", eda_key, profile, frame)
-        overview_tab, frequency_tab, words_tab = st.tabs(
-            ["컬럼요약", "컬럼별 고유값", WORD_FREQUENCY], key="eda_result_tab", on_change="rerun",
-        )
-        with overview_tab, st.container(key="eda-overview-grid"):
-            numeric = cached_calculation("eda_numeric_overview", eda_key, numeric_overview, frame, statistics)
-            edit_column_overview(columns.merge(numeric, on="열", how="left", validate="one_to_one"))
-        with frequency_tab:
-            frequency_key = f"frequency_{state.source_version}"
-            if state.get(frequency_key, selected[0]) not in selected:
-                state[frequency_key] = selected[0]
-            with st.container(key="eda-frequency-tabs"):
-                column_tabs = st.tabs(selected, key=frequency_key, on_change="rerun")
-                for name, column_tab in zip(selected, column_tabs):
-                    if not column_tab.open:
-                        continue
-                    counts = cached_calculation(
-                        "eda_frequency", (eda_key, name), lambda series: series.value_counts(dropna=True), frame[name],
-                    )
-                    frequency = counts[counts.gt(0)].rename("건수").rename_axis("값").reset_index()
-                    missing_count = int(frame[name].isna().sum())
-                    date_style = state.get("date_formats", {}).get(name)
-                    with column_tab:
-                        preprocessing_controls(name)
-                        with st.container(key="eda-frequency-grid"):
-                            show_frequency_table(frequency, missing_count, date_style, name)
-
-        if words_tab.open:
-            with words_tab:
-                edit_word_frequency(frame)
-
+    if words_tab.open:
+        with words_tab:
+            edit_word_frequency(frame)
     return columns
 
 
@@ -926,10 +953,11 @@ def edit_word_frequency(frame):
                 (group.word, group.count, *default.get((group.word, group.enabled), ("", group.enabled)))
                 for group in groups
             ], columns=["단어", "빈도", "치환", "사용/안함"])
-            edited = st.data_editor(
-                display, key=editor_key, hide_index=True, disabled=["단어", "빈도"],
-                column_config={"사용/안함": st.column_config.CheckboxColumn(required=True)},
-            )
+            with st.container(key="eda-word-grid"):
+                edited = st.data_editor(
+                    display, key=editor_key, hide_index=True, disabled=["단어", "빈도"],
+                    column_config={"사용/안함": st.column_config.CheckboxColumn(required=True)},
+                )
             changes = list(zip(edited["치환"].fillna(""), edited["사용/안함"], strict=True))
             drafts[original] = {
                 (group.word, group.enabled): (replacement, enabled)
@@ -1022,10 +1050,41 @@ def preprocessing_controls(column):
     formats = state.date_formats
     original_formats = state.raw_date_formats
     edited = state.working is not state.raw or formats != original_formats
-    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
-                      gap="small", key="preprocessing-panel-heading"):
-        st.subheader("전처리", width="content")
-        reset = st.button("원본으로 초기화", disabled=not edited)
+    series = state.working[column]
+    excluded = {"결측행 제거", "중복행 제거", *COLUMN_TYPE_CONVERSIONS.values()}
+    options = tuple(action for action in cached_calculation("preprocess_options", column, preprocessing_options, series)
+                    if action not in excluded)
+    apply = False
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="preprocessing-toolbar"):
+        if options:
+            key = f"preprocess_{state.source_version}_{column!r}_"
+            if state.get(key + "operation") not in options:
+                state[key + "operation"] = options[0]
+            current = formats.get(column)
+            original = replacement = None
+            operation = st.selectbox(
+                "전처리 작업", options, key=key + "operation", label_visibility="collapsed", width=200,
+            )
+            disabled = False
+            if operation == REPLACE_VALUE:
+                st.markdown("기존 값", width="content")
+                original = st.text_input("기존 값", key=key + "original", label_visibility="collapsed", width=150)
+                st.markdown("바꿀값", width="content")
+                replacement = st.text_input("바꿀값", key=key + "replacement", label_visibility="collapsed", width=150)
+                disabled = not original or not replacement
+            elif operation == FILL_MISSING:
+                st.markdown("채울 값", width="content")
+                replacement = st.text_input("채울 값", key=key + "fill", label_visibility="collapsed", width=150)
+                disabled = not replacement.strip()
+            elif operation == DATE_DISPLAY:
+                st.markdown("표시 형식", width="content")
+                replacement = st.selectbox(
+                    "표시 형식", list(DATE_FORMATS), index=list(DATE_FORMATS).index(current or "yyyy-mm-dd"),
+                    format_func=DATE_FORMATS.__getitem__, key=f"{key}format_{state.revision}",
+                    label_visibility="collapsed", width=150,
+                )
+            apply = st.button("적용", type="primary", disabled=disabled)
+        reset = st.button("원본으로 초기화", key="preprocessing-reset", disabled=not edited)
     if reset:
         original_names = dict(zip(state.working.columns, state.raw.columns))
         if any(current != original for current, original in original_names.items()):
@@ -1035,40 +1094,6 @@ def preprocessing_controls(column):
         state.revision += 1
         st.rerun()
 
-    series = state.working[column]
-    excluded = {"결측행 제거", "중복행 제거", *COLUMN_TYPE_CONVERSIONS.values()}
-    options = tuple(action for action in cached_calculation("preprocess_options", column, preprocessing_options, series)
-                    if action not in excluded)
-    if not options:
-        return
-    key = f"preprocess_{state.source_version}_{column!r}_"
-    if state.get(key + "operation") not in options:
-        state[key + "operation"] = options[0]
-    current = formats.get(column)
-    original = replacement = None
-    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="preprocessing-toolbar"):
-        operation = st.selectbox(
-            "전처리 작업", options, key=key + "operation", label_visibility="collapsed", width=200,
-        )
-        disabled = False
-        if operation == REPLACE_VALUE:
-            st.markdown("기존 값", width="content")
-            original = st.text_input("기존 값", key=key + "original", label_visibility="collapsed", width=150)
-            st.markdown("바꿀값", width="content")
-            replacement = st.text_input("바꿀값", key=key + "replacement", label_visibility="collapsed", width=150)
-            disabled = not original or not replacement
-        elif operation == FILL_MISSING:
-            st.markdown("채울 값", width="content")
-            replacement = st.text_input("채울 값", key=key + "fill", label_visibility="collapsed", width=150)
-            disabled = not replacement.strip()
-        elif operation == DATE_DISPLAY:
-            st.markdown("표시 형식", width="content")
-            replacement = st.selectbox(
-                "표시 형식", list(DATE_FORMATS), index=list(DATE_FORMATS).index(current or "yyyy-mm-dd"),
-                format_func=DATE_FORMATS.__getitem__, key=f"{key}format_{state.revision}",
-                label_visibility="collapsed", width=150,
-            )
-        apply = st.button("적용", type="primary", disabled=disabled)
     if not apply:
         return
     try:
@@ -1819,7 +1844,7 @@ def restore_analysis_properties(properties, key, *, linked_word_rules=None):
         raise ValueError(f"현재 시트에서 필요한 열을 찾을 수 없습니다. {', '.join(map(str, missing))}")
     eligible = list(dict.fromkeys([name for name in eligible if name in state.working] + required))
     frame = state.working[eligible]
-    updates = {"analysis_columns_" + str(state.source_version): eligible, key + "source": ANALYSIS_MODES[mode]}
+    updates = {key + "source": ANALYSIS_MODES[mode]}
     if mode == "words":
         if len(columns) != 1 or columns[0] not in text_column_tabs(frame):
             raise ValueError("단어빈도에 사용할 텍스트 열이 필요합니다.")
@@ -1849,6 +1874,7 @@ def restore_analysis_properties(properties, key, *, linked_word_rules=None):
         updates[key + "word_chart_type"] = chart_label
         updates[key + "word_restore"] = chart
         state.pop("guided_summary", None)
+        remember_analysis_columns(eligible)
         state.update(updates)
         return
 
@@ -1920,6 +1946,7 @@ def restore_analysis_properties(properties, key, *, linked_word_rules=None):
         field: chart[field] for field in ("preset", "labels", "details") if isinstance(chart.get(field), dict)
     }
     state.guided_summary = restored
+    remember_analysis_columns(eligible)
     state.update(updates)
 
 
@@ -1943,7 +1970,7 @@ def analysis_panel():
         else:
             summary = None
     if not allowed:
-        st.info("EDA/전처리 탭에서 분석에 사용할 열을 선택해 주세요.")
+        st.info("현재 시트에 분석할 열이 없습니다.")
         return None
 
     table_pane, chart_pane = summary_chart_columns()
@@ -2103,7 +2130,7 @@ def analysis_question(stage, question, settings):
         return "적재에서 파일과 시트를 먼저 선택해 주세요."
     allowed = state.analysis_columns
     if not allowed:
-        return "EDA/전처리에서 분석할 열을 선택해 주세요."
+        return "현재 시트에 분석할 열이 없습니다."
 
     frame = state.working[allowed]
     numeric = [name for name in allowed if column_kind(frame[name]) == "숫자"]
@@ -2211,9 +2238,9 @@ def workspace_evidence(stage, eda_overview, analysis):
     if stage == "적재":
         evidence["열 이름"] = list(frame.columns)
     elif stage == "EDA/전처리":
-        evidence["선택 열"] = state.analysis_columns
+        evidence["선택 열"] = eda_columns()
         active = state.get(f"frequency_{state.source_version}")
-        if state.eda and active in state.analysis_columns:
+        if state.eda and active in evidence["선택 열"]:
             evidence["활성 열"] = active
         if eda_overview is not None:
             evidence["컬럼요약"] = eda_overview.head(24).to_dict("records")
@@ -2232,18 +2259,27 @@ def render_workspace():
     intent = state.setdefault("sheet_save_intent", {})
     toolbar = st.container(key="workbook-toolbar")
     left, right = workspace_columns()
-    with left:
+    with left, st.container(key="workspace-stage-pane"):
+        actions = st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center",
+                               gap="small", wrap=False, key="workspace-stage-actions")
         stages = ("적재", "EDA/전처리", "데이터 분석")
         load_tab, preprocess_tab, analysis_tab = st.tabs(stages, key="workflow_stage", on_change="rerun")
         with load_tab:
-            preview = st.empty()
+            preview = st.container(key="sheet-preview")
             with toolbar:
-                has_source, upload = workbook_toolbar(preview)
-            with preview.container():
+                has_source, upload = workbook_toolbar(load_tab)
+            with preview:
                 if has_source:
                     current_sheet_preview()
                 else:
                     st.info("엑셀 파일을 선택하거나 업로드하세요.")
+        with actions:
+            if has_source and st.button("EDA 실행", key="eda-run", type="primary", disabled=not eda_columns()):
+                state.eda = True
+            st.html("""
+                <button type="button" class="workspace-pane-toggle" data-pane-toggle="expand" aria-expanded="false"
+                        aria-label="인사이트 펼치기" title="인사이트 펼치기"><span aria-hidden="true">‹</span> 인사이트</button>
+            """, width="content")
         if has_source:
             restore_saved_analysis()
             with preprocess_tab:
@@ -2312,6 +2348,19 @@ if __name__ == "__main__":
         [data-testid="stMainBlockContainer"] [data-testid="stTab"] {
             height: var(--page-tab-height);
         }
+        .st-key-workflow_stage {
+            position: relative;
+        }
+        .st-key-workflow_stage [data-testid="stTabPanel"][data-st-inactive]:has(.st-key-sheet-preview) {
+            /* Keep the preview measurable so its canvas survives tab switches. */
+            display: block;
+            position: absolute;
+            inset-inline: 0;
+            height: 0;
+            padding-block: 0;
+            overflow: clip;
+            visibility: hidden;
+        }
         .st-key-workflow_stage > div > [role="tablist"] {
             position: sticky;
             top: 0;
@@ -2345,9 +2394,14 @@ if __name__ == "__main__":
             width: max-content;
             z-index: 1;
         }
-        :is(.st-key-summary-panel-heading, .st-key-chart-panel-heading,
-            .st-key-eda-panel-heading, .st-key-preprocessing-panel-heading) {
+        :is(.st-key-summary-panel-heading, .st-key-chart-panel-heading) {
             margin-block-end: 12px;
+        }
+        .st-key-preprocessing-toolbar > :is(.st-key-preprocessing-reset, :has(.st-key-preprocessing-reset)) {
+            margin-inline-start: auto;
+        }
+        .st-key-eda-frequency-grid [data-testid="stElementToolbar"] {
+            inset-block-start: calc(-1 * var(--page-row-gap));
         }
         @media (min-width: 901px) {
             [data-testid="stMainBlockContainer"] {
@@ -2378,9 +2432,6 @@ if __name__ == "__main__":
             }
             .workspace-split-grip[data-split="work"] {
                 top: var(--page-tab-height);
-            }
-            .st-key-analysis-workspace .workspace-pane-toggle[data-pane-toggle="expand"] {
-                top: 0;
             }
         }
         :is([data-testid="stMainBlockContainer"], .st-key-saved-workbook-rows)
@@ -2491,22 +2542,6 @@ if __name__ == "__main__":
         [data-testid="stMainBlockContainer"] [data-baseweb="tab-highlight"] {
             background-color: #0059e6;
         }
-        .st-key-eda-frequency-tabs [role="tablist"] {
-            flex-wrap: wrap;
-            gap: 0 8px;
-        }
-        .st-key-eda-frequency-tabs [data-baseweb="tab-highlight"] {
-            display: none;
-        }
-        .st-key-eda-frequency-tabs [role="tablist"] > [role="tab"] {
-            border-bottom: 2px solid transparent;
-            max-width: 100%;
-            white-space: normal;
-            overflow-wrap: anywhere;
-        }
-        .st-key-eda-frequency-tabs [role="tablist"] > [role="tab"][aria-selected="true"] {
-            border-bottom-color: #0059e6;
-        }
         [data-testid="stMultiSelectTagsContainer"] [role="group"] > span {
             border-radius: 0;
         }
@@ -2521,7 +2556,7 @@ if __name__ == "__main__":
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .st-key-analysis-chart-pane [data-stale="true"] {
+        :is(.st-key-sheet-preview, .st-key-workbook-toolbar, .st-key-analysis-chart-pane) [data-stale="true"] {
             opacity: 1;
         }
         .st-key-chart-actions [data-testid="stButton"] button {
@@ -2630,9 +2665,64 @@ if __name__ == "__main__":
             padding-inline: 8px;
             border-radius: 0;
         }
-        @media (min-width: 901px) {
-            .st-key-analysis-workspace [data-pane-collapsed]:has(> [data-testid="stColumn"] .workspace-split-grip[data-split="work"]) {
-                grid-template-columns: minmax(0, 1fr) 80px;
+        [data-testid="stMainBlockContainer"] .st-key-workspace-stage-pane {
+            row-gap: 0;
+        }
+        .st-key-workspace-stage-pane > :has(> .st-key-workspace-stage-actions) {
+            position: sticky;
+            top: 0;
+            height: 0;
+            z-index: 6;
+        }
+        .st-key-workspace-stage-actions {
+            position: absolute;
+            inset: 0 0 auto;
+            min-height: var(--page-tab-height);
+            column-gap: var(--page-row-gap);
+            pointer-events: none;
+        }
+        .st-key-workspace-stage-actions button {
+            pointer-events: auto;
+        }
+        .st-key-workspace-stage-pane .st-key-workflow_stage > div > [role="tablist"] {
+            padding-inline-end: calc(var(--insights-button-space, 0px) + var(--eda-button-space, 0px));
+        }
+        [data-pane-collapsed] .st-key-workspace-stage-pane {
+            --insights-button-space: 80px;
+        }
+        .st-key-workspace-stage-pane:has(.st-key-eda-run):has(
+            .st-key-workflow_stage > div > [role="tablist"] > [role="tab"]:nth-of-type(2)[aria-selected="true"]
+        ) {
+            --eda-button-space: 79px;
+        }
+        .st-key-workspace-stage-pane:not(:has(
+            .st-key-workflow_stage > div > [role="tablist"] > [role="tab"]:nth-of-type(2)[aria-selected="true"]
+        )) .st-key-eda-run {
+            display: none;
+        }
+        .st-key-analysis-workspace [data-testid="stHorizontalBlock"]:not([data-pane-collapsed])
+            > [data-testid="stColumn"] .st-key-workspace-stage-actions
+            [data-testid="stElementContainer"]:has([data-pane-toggle="expand"]) {
+            display: none;
+        }
+        @media (max-width: 900px) {
+            .st-key-workspace-stage-pane > :has(> .st-key-workspace-stage-actions) {
+                top: calc(var(--page-header-height) + var(--page-row-gap));
+            }
+        }
+        @media (max-width: 350px) {
+            [data-pane-collapsed] .st-key-workspace-stage-pane:has(.st-key-eda-run):has(
+                .st-key-workflow_stage > div > [role="tablist"] > [role="tab"]:nth-of-type(2)[aria-selected="true"]
+            ) {
+                --insights-button-space: 0px;
+                --eda-button-space: 0px;
+            }
+            [data-pane-collapsed] .st-key-workspace-stage-pane:has(.st-key-eda-run):has(
+                .st-key-workflow_stage > div > [role="tablist"] > [role="tab"]:nth-of-type(2)[aria-selected="true"]
+            ) > :has(> .st-key-workspace-stage-actions) {
+                position: relative;
+                top: auto;
+                height: var(--control-height);
             }
         }
         :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"],
@@ -2656,10 +2746,30 @@ if __name__ == "__main__":
             align-items: center;
         }
         :is(.st-key-sheet-preview-grid, .st-key-eda-overview-grid,
-            .st-key-eda-frequency-grid, .st-key-analysis-summary-grid, .st-key-insights-reference-grid) {
+            .st-key-eda-frequency-grid, .st-key-eda-word-grid, .st-key-analysis-summary-grid,
+            .st-key-insights-reference-grid) {
             /* The canvas grid draws its built-in text at 14px. */
             zoom: calc(12 / 14);
             --control-height: 35px;
+        }
+        .st-key-eda-results {
+            position: relative;
+        }
+        .st-key-eda_result_tab > div > [role="tablist"] > [role="tab"]:nth-of-type(2) {
+            anchor-name: --eda-word-tab;
+        }
+        .st-key-eda-results > :has(> .st-key-eda-overview-toolbar) {
+            position: absolute;
+            top: 0;
+            left: calc(110px + var(--page-row-gap));
+            left: calc(anchor(--eda-word-tab right) + var(--page-row-gap));
+            width: max-content;
+            z-index: 1;
+        }
+        .st-key-eda-results:not(:has(
+            .st-key-eda_result_tab > div > [role="tablist"] > [role="tab"]:first-of-type[aria-selected="true"]
+        )) > :has(> .st-key-eda-overview-toolbar) {
+            display: none;
         }
         .st-key-eda-overview-grid { position: relative; }
         .st-key-eda-overview-grid .st-key-eda-rename-action {
@@ -2682,9 +2792,6 @@ if __name__ == "__main__":
             .st-key-sheet-preview-grid :is([data-testid="stElementContainer"],
                 [data-testid="stFullScreenFrame"], [data-testid="stDataFrame"],
                 [data-testid="stDataFrameResizable"]) {max-height: 560px !important;}
-        }
-        .st-key-eda-analysis-columns [data-testid="stMultiSelect"] :has(> [data-testid="stMultiSelectTagsContainer"]) {
-            max-height: none;
         }
         [data-testid="stMultiSelect"] [role="group"]:has(> [data-testid="stMultiSelectTagsContainer"]) {
             min-height: var(--control-height);
