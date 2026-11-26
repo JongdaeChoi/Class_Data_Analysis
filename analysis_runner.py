@@ -386,15 +386,35 @@ def verify_output(checks, table, fig, settings, source):
             ax = fig.axes[0]
             bars = [c for c in ax.containers if isinstance(c, BarContainer)]
             lines = [line for line in ax.lines if line.get_visible() and len(line.get_ydata())]
-            plot_counts = None
+            plot_counts = positions = None
+            axis = ax.xaxis
             if len(bars) == 1:
-                plot_counts = bars[0].datavalues
+                container = bars[0]
+                plot_counts = container.datavalues
+                if container.orientation == "horizontal":
+                    axis = ax.yaxis
+                    positions = [bar.get_y() + bar.get_height() / 2 for bar in container.patches]
+                else:
+                    positions = [bar.get_x() + bar.get_width() / 2 for bar in container.patches]
             elif not bars and len(lines) == 1:
                 plot_counts = lines[0].get_ydata()
+                positions = lines[0].get_xdata(orig=False)
             if plot_counts is not None:
                 plotted = pd.to_numeric(pd.Series(plot_counts), errors="coerce")
                 check(plotted.sort_values().tolist() == actual[value].sort_values().tolist(),
                       "차트 값과 요약표")
+                ticks = [(position, label.get_text().strip())
+                         for position, label in zip(axis.get_ticklocs(), axis.get_ticklabels())
+                         if label.get_visible() and label.get_text().strip()]
+                output_keys = actual[outputs[0]].astype(str).str.strip()
+                if positions is not None and ticks and len(positions) == len(output_keys):
+                    plotted_keys = [min(ticks, key=lambda tick: abs(tick[0] - position))[1]
+                                    for position in positions]
+                    if set(plotted_keys) == set(output_keys) and output_keys.is_unique:
+                        by_key = dict(zip(output_keys, actual[value]))
+                        check(plotted.tolist() == [by_key[key] for key in plotted_keys],
+                              "차트 항목별 값")
+
 
     types = {"막대", "가로 막대", "그룹 막대", "누적 막대", "선", "원형", "산점도", "히트맵"}
     wanted = checks.get("chart_type")
@@ -406,6 +426,8 @@ def verify_output(checks, table, fig, settings, source):
         observed = [v for k, v in settings if k.endswith("차트 유형")]
         if wanted == "막대":
             match = any("막대" in v and "가로" not in v for v in observed)
+        elif wanted == "가로 막대":
+            match = any("가로 막대" in v for v in observed)
         elif wanted == "히트맵":
             match = any("이미지·격자" in v for v in observed)
         else:
