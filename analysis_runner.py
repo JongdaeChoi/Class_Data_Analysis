@@ -414,6 +414,11 @@ def verify_output(checks, table, fig, settings, source):
                         by_key = dict(zip(output_keys, actual[value]))
                         check(plotted.tolist() == [by_key[key] for key in plotted_keys],
                               "차트 항목별 값")
+                        direction = checks.get("chart_order")
+                        if direction in ("asc", "desc"):
+                            chart_keys = [key for _, key in sorted(zip(positions, plotted_keys))]
+                            check(chart_keys == sorted(chart_keys, reverse=direction == "desc"),
+                                  "차트 항목 순서")
 
 
     types = {"막대", "가로 막대", "그룹 막대", "누적 막대", "선", "원형", "산점도", "히트맵"}

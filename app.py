@@ -78,7 +78,7 @@ def setting_edits(question, snapshot):
     return edits if section else None
 
 
-def requested_checks(question, proposed, edits=None):
+def requested_checks(question, proposed, edits=None, *, source_columns=(), summary=None):
     """Use structured settings as the source of truth for stated display options."""
     checks = dict(proposed) if isinstance(proposed, dict) else {}
     checks = {key: checks[key] for key in (
@@ -130,6 +130,25 @@ def requested_checks(question, proposed, edits=None):
         elif key == "값 레이블":
             if value.startswith(("표시", "숨김")):
                 checks["labels"] = value.startswith("표시")
+    if edits is None and re.search(r"전체\s*(?:스캔\s*)?(?:행|기록)", question):
+        # Explicit unfiltered count requests must be reconciled even if the model omits row_count.
+        groups = (summary or {}).get("cols", "").split(",") if isinstance(summary, dict) else []
+        groups = [group.strip() for group in groups if group.strip()]
+        columns = checks.get("columns")
+        if (groups and isinstance(columns, list) and len(columns) == len(groups) + 1
+                and all(g in source_columns for g in groups)
+                and isinstance(columns[-1], str) and "건수" in columns[-1]
+                and not re.search(r"필터|제외|상위|하위|비율|교차표|고유|중복|부터|까지|이상|이하", question)):
+            fmt = (summary or {}).get("date_format")
+            checks["row_count"] = {"groups": [
+                {"source": source, "output": output,
+                 "date_format": fmt if source.endswith(("일자", "날짜")) else None}
+                for source, output in zip(groups, columns)
+            ], "value": columns[-1]}
+    if edits is None:
+        chart_order = re.search(r"차트도\s+[^,.\n]+?\s*(오름차순|내림차순)", question)
+        if chart_order:
+            checks["chart_order"] = "desc" if chart_order[1] == "내림차순" else "asc"
     return checks
 
 
@@ -305,7 +324,8 @@ def analysis_form(token, df, api_key):
                     st.session_state.pending = [question, response["clarification"]]
                 else:
                     code = response["code"]
-                    checks = requested_checks(question, response.get("verification"), edits)
+                    checks = requested_checks(question, response.get("verification"), edits,
+                                              source_columns=df.columns, summary=response.get("summary"))
                     hide_index = any(HIDE_INDEX.fullmatch(line) for line in question.splitlines())
                     if last and (edits is not None or response.get("redraw") is True):
                         hide_index = hide_index or last.get("hide_index", False)
