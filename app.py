@@ -26,6 +26,9 @@ code에는 코드 펜스를 붙이지 않는다. 브라우저 실행 환경은 d
 setting_edits가 있는 경우 previous의 코드와 현재 설정에 그 목록의 변경만 적용한다. 이전 설정에 나온 표기 예, 눈금 좌표와 현재 표시값은 맥락이다. summary 또는 chart 블록 전체를 붙여넣어도 setting_edits의 변경만 적용하고, 바꾸지 않은 필터·집계·순서·차트 서식을 유지한다.
 요청이 모든 테두리, 또는 표의 바깥 테두리와 내부 가로·세로선을 모두 요구하면 code와 함께 최상위 JSON 필드 "table_borders": "all"을 반환한다. 영어 all borders도 포함한다. 후속 요청에서 이 서식을 유지할 때도 같은 필드를 반환한다.
 차트를 요청했거나 적합하면 figure에 Matplotlib Figure를 할당한다. plt.show()는 호출하지 않는다.
+code와 함께 verification 객체에 질문에서 확인 가능한 조건을 반환한다. 실제로 요청했거나 따르는 조건만 넣고 추측하지 않는다. 허용 키: columns(결과 표의 순서대로 문자열 배열), sort({"column":"결과 열","direction":"asc 또는 desc","date_format":"MM-DD 또는 YYYY-MM-DD, 필요 시"}), chart_type("막대", "가로 막대", "그룹 막대", "누적 막대", "선", "원형", "산점도", "히트맵"), title(요청한 제목), x_rotation 및 y_rotation(숫자), legend("below","right","hidden"), labels(값 레이블 표시 여부 true/false). 차트 유형은 코드에 맞춰 바꾸지 말고 질문이 정한 유형을 써라.
+추가 필터·상위 N·비율·중복 제거 없이 그룹별 전체 행 건수의 목록형 표를 요청했으면 verification.row_count에 {"groups":[{"source":"원본 그룹 열","output":"결과 그룹 열","date_format":"MM-DD 또는 YYYY-MM-DD, 필요 시"}],"value":"결과 건수 열"}을 넣는다. 코드와 별도로 원본에서 검산하므로 실제 열과 날짜 변환 기준으로 작성한다. 교차표·다른 집계·필터가 있으면 row_count를 생략한다.
+차트 서식만 수정하면 verification에는 새 차트에 요청된 조건만 넣는다. 요청이 제목 변경이면 title, 범례 숨김이면 legend처럼 실제 변경 조건을 반드시 명시한다.
 note에는 계산에서 구한 수치로 한국어 해석 한두 문장을 작성한다. 비율의 분모와 결측 처리를 고려한다.
 집계값과 차트값은 같은 계산 결과에서 가져온다. 빈 그룹이나 결측으로 계산할 값이 없으면 이유를 설명한다.
 후속 요청은 previous의 질문과 코드를 참고한다.
@@ -73,6 +76,61 @@ def setting_edits(question, snapshot):
             if value != previous_value:
                 edits.append([section, label, value])
     return edits if section else None
+
+
+def requested_checks(question, proposed, edits=None):
+    """Use structured settings as the source of truth for stated display options."""
+    checks = dict(proposed) if isinstance(proposed, dict) else {}
+    checks = {key: checks[key] for key in (
+        "columns", "sort", "chart_type", "title", "x_rotation", "y_rotation", "legend", "labels", "row_count"
+    ) if key in checks}
+    if edits is None:
+        fields = []
+        section = None
+        for line in question.splitlines():
+            line = line.strip()
+            if line in ("[요약표]", "[차트]"):
+                section = line[1:-1]
+            elif section and ":" in line:
+                label, value = line.split(":", 1)
+                fields.append([section, label.strip(), value.strip()])
+        checks["table_required"] = bool(re.search(r"요약표|교차표|\b(?:summary table|crosstab)\b", question, re.I))
+        checks["chart_required"] = bool(re.search(r"차트|그래프|\b(?:chart|plot)\b", question, re.I))
+    else:
+        fields = edits
+    for section, key, value in fields:
+        if section == "요약표" and key == "표 열" and " 외 " not in value:
+            checks["columns"] = [column.strip() for column in value.split(",") if column.strip()]
+        if section == "요약표" and key == "정렬":
+            match = re.fullmatch(r"(.+?)\s*(오름차순|내림차순)", value)
+            if match:
+                date = checks.get("sort", {})
+                date_format = date.get("date_format") if isinstance(date, dict) else None
+                for group, label, setting in fields:
+                    if group == "요약표" and label == "일자 형식":
+                        date_format = setting
+                checks["sort"] = {"column": match[1].strip(),
+                                  "direction": "desc" if match[2] == "내림차순" else "asc",
+                                  "date_format": date_format}
+        if section != "차트":
+            continue
+        checks["chart_required"] = True
+        if key in ("차트 유형", "유형"):
+            checks["chart_type"] = value
+        elif key == "제목":
+            checks["title"] = value
+        elif key in ("X축", "Y축"):
+            match = re.search(r"눈금\s*회전\s*(-?\d+(?:\.\d+)?)\s*°", value)
+            if match:
+                checks["x_rotation" if key == "X축" else "y_rotation"] = float(match[1])
+        elif key == "범례":
+            for prefix, location in (("숨김", "hidden"), ("차트 아래", "below"), ("오른쪽", "right")):
+                if value == prefix or value.startswith(prefix + ","):
+                    checks["legend"] = location
+        elif key == "값 레이블":
+            if value.startswith(("표시", "숨김")):
+                checks["labels"] = value.startswith("표시")
+    return checks
 
 
 def generate_analysis(df, question, previous, *, api_key="", edits=None):
@@ -236,7 +294,7 @@ def analysis_form(token, df, api_key):
                     generated_result=analysis_request(
                         token, result["code"], table_borders=result.get("table_borders"),
                         redraw=result.get("redraw", False), summary=result.get("summary"),
-                        hide_index=result.get("hide_index", False),
+                        hide_index=result.get("hide_index", False), checks=result.get("checks"),
                     ),
                     question=question, pending=None, result=None,
                 )
@@ -247,6 +305,7 @@ def analysis_form(token, df, api_key):
                     st.session_state.pending = [question, response["clarification"]]
                 else:
                     code = response["code"]
+                    checks = requested_checks(question, response.get("verification"), edits)
                     hide_index = any(HIDE_INDEX.fullmatch(line) for line in question.splitlines())
                     if last and (edits is not None or response.get("redraw") is True):
                         hide_index = hide_index or last.get("hide_index", False)
@@ -272,7 +331,7 @@ def analysis_form(token, df, api_key):
                         generation_context=previous,
                         previous_analysis=analysis,
                         generated_result=analysis_request(token, code, table_borders=table_borders,
-                                                          redraw=redraw, summary=summary, hide_index=hide_index),
+                                                          redraw=redraw, summary=summary, hide_index=hide_index, checks=checks),
                         question=question, pending=None, result=None,
                     )
         except (ValueError, KeyError, TypeError) as e:
@@ -283,7 +342,7 @@ def analysis_form(token, df, api_key):
         if request.get("bridge") != BRIDGE:
             request = analysis_request(token, request["code"], table_borders=request.get("table_borders"),
                                        redraw=request.get("redraw", False), summary=request.get("summary"),
-                                       hide_index=request.get("hide_index", False))
+                                       hide_index=request.get("hide_index", False), checks=request.get("checks"))
             st.session_state.generated_result = request
         show_analysis(request)
         with st.expander("Python 코드"):

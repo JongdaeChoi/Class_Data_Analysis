@@ -52,7 +52,7 @@ const boot = (withWordcloud) => {
             }
             const scope = python.toPy({
                 program: data.code, prior_summary: JSON.stringify(data.prior_summary ?? null),
-                hide_index: data.hide_index === true,
+                hide_index: data.hide_index === true, checks_json: JSON.stringify(data.checks ?? {}),
             });
             scope.set("source_sheet", sheet);
             try {
@@ -317,6 +317,130 @@ def chart_settings(fig):
         settings.append([prefix + "범례", legend_settings(ax.get_legend())])
     return settings
 
+def verify_output(checks, table, fig, settings, source):
+    passed, errors = [], []
+
+    def check(condition, label):
+        (passed if condition else errors).append(label)
+
+    def date_values(series, pattern):
+        if pattern in ("MM-DD", "YYYY-MM-DD"):
+            formats = {"MM-DD": "%m-%d", "YYYY-MM-DD": "%Y-%m-%d"}
+            return pd.to_datetime(series, errors="coerce").dt.strftime(formats[pattern])
+        return series
+
+    if checks.get("table_required"):
+        check(table is not None, "요약표 표시")
+    if checks.get("chart_required"):
+        check(fig is not None, "차트 표시")
+    columns = checks.get("columns")
+    if isinstance(columns, list) and columns and all(isinstance(c, str) for c in columns):
+        check(table is not None and list(map(str, table.columns)) == columns, "표의 열과 순서")
+
+    sort = checks.get("sort")
+    if isinstance(sort, dict) and sort.get("direction") in ("asc", "desc"):
+        column = sort.get("column")
+        values = table[column] if table is not None and isinstance(column, str) and column in table else None
+        ordered = False
+        if isinstance(values, pd.Series):
+            nonmissing = values.dropna()
+            pattern = sort.get("date_format")
+            if pattern in ("MM-DD", "YYYY-MM-DD"):
+                fmt = "%m-%d" if pattern == "MM-DD" else "%Y-%m-%d"
+                dates = pd.to_datetime(nonmissing, format=fmt, errors="coerce")
+                check(dates.notna().all() and dates.dt.strftime(fmt).eq(nonmissing.astype(str)).all(), "날짜 표시 형식")
+            ordered = (nonmissing.is_monotonic_decreasing if sort["direction"] == "desc"
+                       else nonmissing.is_monotonic_increasing)
+        check(ordered, "표 정렬")
+
+    row_count = checks.get("row_count")
+    if isinstance(row_count, dict) and isinstance(row_count.get("groups"), list) and row_count["groups"]:
+        specs = row_count["groups"]
+        value = row_count.get("value")
+        valid = isinstance(value, str) and all(
+            isinstance(g, dict) and isinstance(g.get("source"), str) and isinstance(g.get("output"), str)
+            for g in specs
+        )
+        if valid:
+            inputs = [g["source"] for g in specs]
+            outputs = [g["output"] for g in specs]
+            valid = (table is not None and len(set(outputs + [value])) == len(outputs) + 1
+                     and all(c in source for c in inputs) and all(c in table for c in outputs + [value]))
+        if valid:
+            keys = pd.DataFrame({g["output"]: date_values(source[g["source"]], g.get("date_format")) for g in specs})
+            expected = keys.groupby(outputs, dropna=True).size().rename(value).reset_index()
+            actual = table[outputs + [value]].copy()
+            actual[value] = pd.to_numeric(actual[value], errors="coerce")
+            try:
+                pd.testing.assert_frame_equal(
+                    actual.sort_values(outputs).reset_index(drop=True),
+                    expected.sort_values(outputs).reset_index(drop=True),
+                    check_dtype=False,
+                )
+            except AssertionError:
+                valid = False
+        check(valid, "원본과 그룹별 건수")
+        if valid and fig is not None and len(outputs) == 1 and len(fig.axes) == 1:
+            from matplotlib.container import BarContainer
+
+            ax = fig.axes[0]
+            bars = [c for c in ax.containers if isinstance(c, BarContainer)]
+            lines = [line for line in ax.lines if line.get_visible() and len(line.get_ydata())]
+            plot_counts = None
+            if len(bars) == 1:
+                plot_counts = bars[0].datavalues
+            elif not bars and len(lines) == 1:
+                plot_counts = lines[0].get_ydata()
+            if plot_counts is not None:
+                plotted = pd.to_numeric(pd.Series(plot_counts), errors="coerce")
+                check(plotted.sort_values().tolist() == actual[value].sort_values().tolist(),
+                      "차트 값과 요약표")
+
+    types = {"막대", "가로 막대", "그룹 막대", "누적 막대", "선", "원형", "산점도", "히트맵"}
+    wanted = checks.get("chart_type")
+    if isinstance(wanted, str):
+        wanted = re.sub(r"\s*(?:차트|그래프)$", "", wanted).strip()
+        wanted = {"라인": "선", "파이": "원형", "stacked bar": "누적 막대",
+                  "grouped bar": "그룹 막대", "bar": "막대", "line": "선"}.get(wanted.lower(), wanted)
+    if isinstance(wanted, str) and wanted in types:
+        observed = [v for k, v in settings if k.endswith("차트 유형")]
+        if wanted == "막대":
+            match = any("막대" in v and "가로" not in v for v in observed)
+        elif wanted == "히트맵":
+            match = any("이미지·격자" in v for v in observed)
+        else:
+            match = any(wanted in v.split(" / ") for v in observed)
+        check(match, "차트 유형")
+
+    title = checks.get("title")
+    if isinstance(title, str) and title:
+        titles = [v for k, v in settings if k.endswith("제목")]
+        check(title in titles, "차트 제목")
+    for axis in ("x", "y"):
+        angle = checks.get(axis + "_rotation")
+        if type(angle) in (int, float):
+            normalized = (angle + 180) % 360 - 180
+            actual = [v for k, v in settings if k.endswith(axis.upper() + "축")]
+            rotation = re.compile(rf"눈금 회전 {normalized:g}°(?:\s*·|$)")
+            check(bool(actual) and all(rotation.search(v) for v in actual), f"{axis.upper()}축 눈금 회전")
+    legend = checks.get("legend")
+    if legend in ("hidden", "below", "right"):
+        legends = [v for k, v in settings if k.endswith("범례")]
+        if legend == "hidden":
+            match = bool(legends) and all(v == "숨김" for v in legends)
+        else:
+            places = ("차트 아래", "아래 가운데") if legend == "below" else ("오른쪽", "차트 오른쪽")
+            match = any(v.startswith(places) for v in legends)
+        check(match, "범례 위치 또는 표시")
+    labels = checks.get("labels")
+    if type(labels) is bool:
+        observed = [v for k, v in settings if k.endswith("값 레이블")]
+        check(bool(observed) and any(v.startswith("표시") for v in observed) == labels, "값 레이블 표시")
+    if errors:
+        raise ValueError("결과 검증 실패 — " + ", ".join(errors))
+    return passed
+
+
 df = source_sheet.copy(deep=True)
 font_path = Path("/tmp/NanumGothic-Regular.ttf")
 prior_summary = json.loads(prior_summary)
@@ -380,7 +504,13 @@ try:
     note = str(namespace.get("note") or "")
     if table is None and image is None and not note:
         raise ValueError("생성한 코드에서 table, figure 또는 note를 지정해 주세요.")
+    checks = json.loads(checks_json)
+    checked_table = table
+    if prior_summary is not None:
+        checked_table = pd.DataFrame(prior_summary["data"], columns=prior_summary["columns"])
+    verified = verify_output(checks, checked_table, fig, settings, source_sheet)
     output = {
+        "verified": verified,
         "table": json.loads(table.to_json(orient="split", date_format="iso")) if table is not None else None,
         "image": image,
         "settings": settings,
@@ -554,7 +684,7 @@ function showStatisticsResult(target, message, tableBorders) {
         return;
     }
     target.removeAttribute("role");
-    const {table, image, note} = message.result;
+    const {table, image, note, verified} = message.result;
     const text = (parent, tag, value) => {
         const element = document.createElement(tag);
         element.textContent = value;
@@ -622,13 +752,14 @@ function showStatisticsResult(target, message, tableBorders) {
         });
         target.append(section);
     }
+    if (verified?.length) text(target, "p", "검증 확인: " + verified.join(", "));
     if (note) text(target, "p", note);
     if (message.warning) text(target, "p", message.warning).setAttribute("role", "alert");
 }
 """
 
 
-def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, summary=None, hide_index=False):
+def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, summary=None, hide_index=False, checks=None):
     imports = {
         module.partition(".")[0]
         for node in ast.walk(ast.parse(code))
@@ -646,6 +777,7 @@ def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, sum
         "redraw": redraw,
         "summary": summary,
         "hide_index": hide_index,
+        "checks": checks,
         "needs_wordcloud": "wordcloud" in imports,
         "bridge": BRIDGE,
     }
