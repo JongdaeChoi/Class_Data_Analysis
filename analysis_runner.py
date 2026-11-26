@@ -416,7 +416,13 @@ def verify_output(checks, table, fig, settings, source):
                               "차트 항목별 값")
                         direction = checks.get("chart_order")
                         if direction in ("asc", "desc"):
-                            chart_keys = [key for _, key in sorted(zip(positions, plotted_keys))]
+                            chart_keys = [key for _, key in sorted(
+                                zip(positions, plotted_keys), reverse=axis.get_inverted()
+                            )]
+                            source_keys = actual[outputs[0]]
+                            if pd.api.types.is_numeric_dtype(source_keys):
+                                order = dict(zip(output_keys, source_keys))
+                                chart_keys = [order[key] for key in chart_keys]
                             check(chart_keys == sorted(chart_keys, reverse=direction == "desc"),
                                   "차트 항목 순서")
 
