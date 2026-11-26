@@ -582,6 +582,10 @@ function showStatisticsResult(target, message, tableBorders) {
         copy.className = "statistics-settings-copy";
         copy.setAttribute("aria-label", "요약표·차트 설정 복사");
         copy.title = "설정 복사";
+        const icon = text(copy, "span", "⧉");
+        icon.className = "statistics-settings-copy-icon";
+        icon.setAttribute("aria-hidden", "true");
+        text(copy, "span", "복사");
         actions.append(copy);
         heading.append(actions);
         section.append(heading);
@@ -706,33 +710,22 @@ analysis_view = st.components.v2.component(
         .statistics-settings-heading { justify-content: space-between; }
         .statistics-settings-actions { font-size: .8rem; }
         .statistics-settings-copy {
-            position: relative;
-            width: 1.75rem;
-            height: 1.75rem;
-            flex: 0 0 1.75rem;
-            background: transparent;
-            color: inherit;
-            border: 1px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: .3rem;
+            flex-shrink: 0;
+            min-height: 1.75rem;
+            padding: 0 .5rem;
+            background: var(--st-background-color, Canvas);
+            color: var(--st-text-color, CanvasText);
+            border: 1px solid currentColor;
             border-radius: .25rem;
+            font: inherit;
+            white-space: nowrap;
             cursor: pointer;
         }
-        .statistics-settings-copy:hover { border-color: currentColor; }
-        .statistics-settings-copy::before, .statistics-settings-copy::after {
-            content: "";
-            position: absolute;
-            box-sizing: border-box;
-            width: .6rem;
-            height: .68rem;
-            border: 1px solid currentColor;
-            border-radius: .1rem;
-            left: .45rem;
-            top: .42rem;
-        }
-        .statistics-settings-copy::after {
-            left: .65rem;
-            top: .6rem;
-            background: var(--st-background-color, Canvas);
-        }
+        .statistics-settings-copy:hover { background: var(--st-secondary-background-color, ButtonFace); }
+        .statistics-settings-copy-icon { font-size: 1rem; line-height: 1; }
         [data-statistics-output] section pre {
             margin: .25rem 0 .75rem;
             padding: .55rem .75rem;
