@@ -349,7 +349,7 @@ try:
         if hide_index:
             # Some generated code has already materialized the positional index.
             row_numbers = [name for name in ("index", "level_0")
-                           if name in table.columns and name not in source_sheet.columns
+                           if name in table.columns and name not in source_sheet.columns and name not in index.names
                            and isinstance(table[name], pd.Series)
                            and pd.api.types.is_integer_dtype(table[name].dtype)
                            and table[name].is_unique]
