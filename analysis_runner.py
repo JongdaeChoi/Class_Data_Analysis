@@ -50,7 +50,10 @@ const boot = (withWordcloud) => {
                 }
                 return;
             }
-            const scope = python.toPy({program: data.code, prior_summary: JSON.stringify(data.prior_summary ?? null)});
+            const scope = python.toPy({
+                program: data.code, prior_summary: JSON.stringify(data.prior_summary ?? null),
+                hide_index: data.hide_index === true,
+            });
             scope.set("source_sheet", sheet);
             try {
                 const output = await python.runPythonAsync(data.bridge, {globals: scope});
@@ -326,13 +329,31 @@ try:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         exec(compile(program, "<analysis>", "exec"), namespace)
     table = namespace.get("table")
-    if isinstance(table, pd.Series):
+    is_series = isinstance(table, pd.Series)
+    if is_series:
         table = table.to_frame()
     if table is not None:
         if not isinstance(table, pd.DataFrame):
             raise TypeError("table은 pandas DataFrame 또는 Series여야 합니다.")
-        if not isinstance(table.index, pd.RangeIndex) or table.index.name is not None:
+        index = table.index
+        if hide_index:
+            levels = [i for i, name in enumerate(index.names)
+                      if name is not None and name not in table.columns]
+            if levels:
+                table = table.reset_index(level=levels)
+        elif any(name is not None for name in index.names) or (
+            not isinstance(index, pd.RangeIndex) and
+            (is_series or isinstance(index, pd.MultiIndex) or not pd.api.types.is_integer_dtype(index.dtype))
+        ):
             table = table.reset_index()
+        if hide_index:
+            # Some generated code has already materialized the positional index.
+            row_numbers = [name for name in ("index", "level_0")
+                           if name in table.columns and name not in source_sheet.columns
+                           and isinstance(table[name], pd.Series)
+                           and pd.api.types.is_integer_dtype(table[name].dtype)
+                           and table[name].is_unique]
+            table = table.drop(columns=row_numbers)
     fig = namespace.get("figure")
     if fig is None and plt.get_fignums():
         fig = plt.gcf()
@@ -441,6 +462,7 @@ function mountStatisticsResult(target, request, publish) {
             }
             if (!message.error) {
                 message.result.summary ??= request.summary;
+                message.result.hide_index = request.hide_index;
                 channel.lastResult = message.result;
             }
             current.output = prior && message.error ? {result: prior, warning: message.error} : message;
@@ -472,6 +494,7 @@ function settingRows(result, tableBorders) {
         if (summary?.sort) rows.push(["요약표", "정렬", summary.sort]);
         rows.push(["요약표", "표 열", headers + (table.columns.length > 12 ? ` 외 ${table.columns.length - 12}개` : "")]);
         rows.push(["요약표", "테두리", tableBorders === "all" ? "모든 테두리" : "기본"]);
+        if (result.hide_index) rows.push(["요약표", "인덱스", "숨김"]);
     }
     if (image && Array.isArray(settings)) {
         for (const [label, value] of settings) {
@@ -605,7 +628,7 @@ function showStatisticsResult(target, message, tableBorders) {
 """
 
 
-def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, summary=None):
+def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, summary=None, hide_index=False):
     imports = {
         module.partition(".")[0]
         for node in ast.walk(ast.parse(code))
@@ -622,6 +645,7 @@ def analysis_request(sheet_token, code, *, table_borders=None, redraw=False, sum
         "table_borders": table_borders,
         "redraw": redraw,
         "summary": summary,
+        "hide_index": hide_index,
         "needs_wordcloud": "wordcloud" in imports,
         "bridge": BRIDGE,
     }

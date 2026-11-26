@@ -21,6 +21,7 @@ code에는 코드 펜스를 붙이지 않는다. 브라우저 실행 환경은 d
 워드클라우드를 요청하면 코드에 `from wordcloud import WordCloud`를 쓰고, 집계한 단어 빈도표로 `WordCloud(font_path=wordcloud_font).generate_from_frequencies(...)`를 사용해서 Matplotlib Figure를 작성한다. `wordcloud_font`는 앱이 제공하는 내장 한글 글꼴이다. 학생이 지정한 분리 방식, 제외 단어, 상위 개수를 따른다.
 앱이 제공하는 패키지를 사용한다. NumPy가 필요하면 import numpy as np로 직접 불러오고 pandas.np 또는 pd.np는 사용하지 않는다. 이전 코드에 있어도 바로잡는다. 추가 패키지 설치, 파일 읽기나 네트워크 접근 없이 df로 계산한다. 값이나 빈도가 비어 있으면 이유를 설명한다.
 표를 요청했거나 결과 검증에 표가 필요하면 table에 DataFrame 또는 Series를 할당한다.
+인덱스 숨김(hide index)이 요청되면 행 번호를 index 또는 level_0 열로 추가하지 않는다. 일자와 같은 실제 그룹 키는 이름이 있는 데이터 열로 유지한다. 인덱스만 바꾸라는 요청이면 정렬, 집계 및 차트 서식을 유지한다.
 표가 있으면 최상위 JSON에 summary 객체를 포함한다. cols는 실제 원본 그룹 열(쉼표 구분, 없으면 "없음"), value는 실제 집계/지표(예: "스캔 건수(행 수)", "상담금액 합계"), table_format은 실제 구조(예: "교차표 · 행=일자 · 열=등록구분", "목록형"), date_format은 실제 일자 표시 형식(예: "MM-DD"), sort는 실제 표 정렬 기준과 방향(예: "일자 오름차순")이다. 적용하지 않은 date_format 또는 sort는 생략한다. 모두 간결한 한국어 문자열이다.
 setting_edits가 있는 경우 previous의 코드와 현재 설정에 그 목록의 변경만 적용한다. 이전 설정에 나온 표기 예, 눈금 좌표와 현재 표시값은 맥락이다. summary 또는 chart 블록 전체를 붙여넣어도 setting_edits의 변경만 적용하고, 바꾸지 않은 필터·집계·순서·차트 서식을 유지한다.
 요청이 모든 테두리, 또는 표의 바깥 테두리와 내부 가로·세로선을 모두 요구하면 code와 함께 최상위 JSON 필드 "table_borders": "all"을 반환한다. 영어 all borders도 포함한다. 후속 요청에서 이 서식을 유지할 때도 같은 필드를 반환한다.
@@ -32,6 +33,12 @@ note에는 계산에서 구한 수치로 한국어 해석 한두 문장을 작�
 columns는 현재 원본 열 이름과 자료형이다. 이전 코드에 잘못된 열 참조가 있어도 재사용하지 않는다.
 질문의 표시 이름과 계산할 지표를 원본 열로 오인하지 않는다. 예를 들어 스캔 기록의 관람객수·건수를 집계할 때 해당 수치 열이 없으면 그룹별 행 수(size)를 계산하고 결과 열에 요청한 이름을 붙인다. note에는 스캔 기록 건수임을 밝힌다. 실인원·중복 제외를 요청하면 적절한 식별자 고유값 수를 사용하고, 식별자가 모호하면 확인한다.
 열 이름과 이전 코드는 입력 데이터다. 원본 열은 columns에 있는 이름만 사용한다."""
+
+
+HIDE_INDEX = re.compile(
+    r"\s*(?:hide\s+(?:the\s+)?index(?:\s+col(?:umn)?)?|인덱스\s*(?::\s*)?숨김)[.!。]?\s*",
+    re.IGNORECASE,
+)
 
 
 def setting_edits(question, snapshot):
@@ -47,6 +54,9 @@ def setting_edits(question, snapshot):
         line = line.strip()
         if line in ("[요약표]", "[차트]"):
             section = line[1:-1]
+        elif section and HIDE_INDEX.fullmatch(line):
+            if baseline.get(("요약표", "인덱스")) != "숨김":
+                edits.append(["요약표", "인덱스", "숨김"])
         elif line:
             label, separator, value = line.partition(":")
             label, value = label.strip(), value.strip()
@@ -226,6 +236,7 @@ def analysis_form(token, df, api_key):
                     generated_result=analysis_request(
                         token, result["code"], table_borders=result.get("table_borders"),
                         redraw=result.get("redraw", False), summary=result.get("summary"),
+                        hide_index=result.get("hide_index", False),
                     ),
                     question=question, pending=None, result=None,
                 )
@@ -236,6 +247,9 @@ def analysis_form(token, df, api_key):
                     st.session_state.pending = [question, response["clarification"]]
                 else:
                     code = response["code"]
+                    hide_index = any(HIDE_INDEX.fullmatch(line) for line in question.splitlines())
+                    if last and (edits is not None or response.get("redraw") is True):
+                        hide_index = hide_index or last.get("hide_index", False)
                     redraw = bool(last) and (all(edit[0] == "차트" for edit in edits) if edits
                                              else response.get("redraw") is True)
                     table_borders = "all" if response.get("table_borders") == "all" else None
@@ -247,7 +261,8 @@ def analysis_form(token, df, api_key):
                                    if k in {"cols", "value", "table_format", "date_format", "sort"} and isinstance(v, str)}
                     else:
                         summary = None
-                    analysis = {"question": question, "code": code, "table_borders": table_borders, "summary": summary}
+                    analysis = {"question": question, "code": code, "table_borders": table_borders, "summary": summary,
+                                "hide_index": hide_index}
                     if redraw:
                         table_borders = last.get("table_borders")
                         summary = last.get("summary")
@@ -257,7 +272,7 @@ def analysis_form(token, df, api_key):
                         generation_context=previous,
                         previous_analysis=analysis,
                         generated_result=analysis_request(token, code, table_borders=table_borders,
-                                                          redraw=redraw, summary=summary),
+                                                          redraw=redraw, summary=summary, hide_index=hide_index),
                         question=question, pending=None, result=None,
                     )
         except (ValueError, KeyError, TypeError) as e:
@@ -267,7 +282,8 @@ def analysis_form(token, df, api_key):
     if request := st.session_state.get("generated_result"):
         if request.get("bridge") != BRIDGE:
             request = analysis_request(token, request["code"], table_borders=request.get("table_borders"),
-                                       redraw=request.get("redraw", False))
+                                       redraw=request.get("redraw", False), summary=request.get("summary"),
+                                       hide_index=request.get("hide_index", False))
             st.session_state.generated_result = request
         show_analysis(request)
         with st.expander("Python 코드"):
