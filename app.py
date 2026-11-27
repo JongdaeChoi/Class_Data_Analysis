@@ -27,6 +27,7 @@ setting_edits가 있는 경우 previous의 코드와 현재 설정에 그 목록
 요청이 모든 테두리, 또는 표의 바깥 테두리와 내부 가로·세로선을 모두 요구하면 code와 함께 최상위 JSON 필드 "table_borders": "all"을 반환한다. 영어 all borders도 포함한다. 후속 요청에서 이 서식을 유지할 때도 같은 필드를 반환한다.
 차트를 요청했거나 적합하면 figure에 Matplotlib Figure를 할당한다. plt.show()는 호출하지 않는다.
 code와 함께 verification 객체에 질문에서 확인 가능한 조건을 반환한다. 실제로 요청했거나 따르는 조건만 넣고 추측하지 않는다. 허용 키: columns(결과 표의 순서대로 문자열 배열), sort({"column":"결과 열","direction":"asc 또는 desc","date_format":"MM-DD 또는 YYYY-MM-DD, 필요 시"}), chart_type("막대", "가로 막대", "그룹 막대", "누적 막대", "선", "원형", "산점도", "히트맵"), title(요청한 제목), x_rotation 및 y_rotation(숫자), legend("below","right","hidden"), labels(값 레이블 표시 여부 true/false). 차트 유형은 코드에 맞춰 바꾸지 말고 질문이 정한 유형을 써라.
+교차표에서 원본 값이 동적 열이 되는 경우 verification.pivot에 {"rows":["결과의 행 기준 열 이름"],"column":"열로 펼친 원본 열 이름"}을 넣는다. 열 이름과 순서를 사용자가 직접 지정한 경우를 제외하고 교차표에는 verification.columns를 넣지 않는다. 표 열 이름·순서를 직접 지정했으면 columns와 columns_explicit=true를 반환한다.
 추가 필터·상위 N·비율·중복 제거 없이 그룹별 전체 행 건수의 목록형 표를 요청했으면 verification.row_count에 {"groups":[{"source":"원본 그룹 열","output":"결과 그룹 열","date_format":"MM-DD 또는 YYYY-MM-DD, 필요 시"}],"value":"결과 건수 열"}을 넣는다. 코드와 별도로 원본에서 검산하므로 실제 열과 날짜 변환 기준으로 작성한다. 교차표·다른 집계·필터가 있으면 row_count를 생략한다.
 차트 서식만 수정하면 verification에는 새 차트에 요청된 조건만 넣는다. 요청이 제목 변경이면 title, 범례 숨김이면 legend처럼 실제 변경 조건을 반드시 명시한다.
 note에는 계산에서 구한 수치로 한국어 해석 한두 문장을 작성한다. 비율의 분모와 결측 처리를 고려한다.
@@ -82,7 +83,7 @@ def requested_checks(question, proposed, edits=None, *, source_columns=(), summa
     """Use structured settings as the source of truth for stated display options."""
     checks = dict(proposed) if isinstance(proposed, dict) else {}
     checks = {key: checks[key] for key in (
-        "columns", "sort", "chart_type", "title", "x_rotation", "y_rotation", "legend", "labels", "row_count"
+        "columns", "columns_explicit", "pivot", "sort", "chart_type", "title", "x_rotation", "y_rotation", "legend", "labels", "row_count"
     ) if key in checks}
     if edits is None:
         fields = []
@@ -101,6 +102,7 @@ def requested_checks(question, proposed, edits=None, *, source_columns=(), summa
     for section, key, value in fields:
         if section == "요약표" and key == "표 열" and " 외 " not in value:
             checks["columns"] = [column.strip() for column in value.split(",") if column.strip()]
+            checks["columns_explicit"] = True
         if section == "요약표" and key == "정렬":
             match = re.fullmatch(r"(.+?)\s*(오름차순|내림차순)", value)
             if match:

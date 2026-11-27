@@ -317,7 +317,7 @@ def chart_settings(fig):
         settings.append([prefix + "범례", legend_settings(ax.get_legend())])
     return settings
 
-def verify_output(checks, table, fig, settings, source):
+def verify_output(checks, table, fig, settings, source, pivot_axis=None, index_columns=()):
     passed, errors = [], []
 
     def check(condition, label):
@@ -334,8 +334,35 @@ def verify_output(checks, table, fig, settings, source):
     if checks.get("chart_required"):
         check(fig is not None, "차트 표시")
     columns = checks.get("columns")
-    if isinstance(columns, list) and columns and all(isinstance(c, str) for c in columns):
-        check(table is not None and list(map(str, table.columns)) == columns, "표의 열과 순서")
+    fixed_columns = isinstance(columns, list) and bool(columns) and all(isinstance(c, str) for c in columns)
+    actual_columns = list(map(str, table.columns)) if table is not None else []
+    pivot = checks.get("pivot")
+    row_columns = list(index_columns)
+    dynamic_pivot = isinstance(pivot_axis, str) and pivot_axis in source.columns
+    if isinstance(pivot, dict) and isinstance(pivot.get("column"), str) and pivot["column"] in source:
+        rows = pivot.get("rows")
+        if isinstance(rows, list) and rows and all(isinstance(c, str) for c in rows):
+            row_columns = rows
+            dynamic_pivot = True
+            check(pivot_axis is None or pivot_axis == pivot["column"], "교차표 열 기준")
+    if dynamic_pivot:
+        if not row_columns and fixed_columns and pivot_axis in columns:
+            row_columns = columns[:columns.index(pivot_axis)]
+        if not row_columns:
+            for name in actual_columns:
+                if name not in source.columns or name == pivot_axis:
+                    break
+                row_columns.append(name)
+        check(bool(row_columns) and actual_columns[:len(row_columns)] == row_columns
+              and len(actual_columns) > len(row_columns)
+              and len(actual_columns) == len(set(actual_columns)), "교차표의 행·열 구조")
+    if fixed_columns and (not dynamic_pivot or checks.get("columns_explicit") is True):
+        if actual_columns == columns:
+            check(True, "표의 열과 순서")
+        else:
+            def preview(names):
+                return ", ".join(names[:8]) + (f" 외 {len(names) - 8}개" if len(names) > 8 else "")
+            check(False, f"표의 열과 순서 (요청: {preview(columns)} / 결과: {preview(actual_columns) or '없음'})")
 
     sort = checks.get("sort")
     if isinstance(sort, dict) and sort.get("direction") in ("asc", "desc"):
@@ -486,13 +513,17 @@ try:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         exec(compile(program, "<analysis>", "exec"), namespace)
     table = namespace.get("table")
+    pivot_axis = None
+    index_columns = ()
     is_series = isinstance(table, pd.Series)
     if is_series:
         table = table.to_frame()
     if table is not None:
         if not isinstance(table, pd.DataFrame):
             raise TypeError("table은 pandas DataFrame 또는 Series여야 합니다.")
+        pivot_axis = table.columns.name
         index = table.index
+        index_columns = tuple(str(name) for name in index.names if name is not None)
         if hide_index:
             levels = [i for i, name in enumerate(index.names)
                       if name is not None and name not in table.columns]
@@ -541,10 +572,15 @@ try:
     checked_table = table
     if prior_summary is not None:
         checked_table = pd.DataFrame(prior_summary["data"], columns=prior_summary["columns"])
-    verified = verify_output(checks, checked_table, fig, settings, source_sheet)
+    if prior_summary is not None:
+        pivot_axis = prior_summary.get("pivot_axis")
+        index_columns = prior_summary.get("index_columns", ())
+    verified = verify_output(checks, checked_table, fig, settings, source_sheet,
+                             pivot_axis=pivot_axis, index_columns=index_columns)
     output = {
         "verified": verified,
-        "table": json.loads(table.to_json(orient="split", date_format="iso")) if table is not None else None,
+        "table": ({**json.loads(table.to_json(orient="split", date_format="iso")),
+                   "pivot_axis": pivot_axis, "index_columns": index_columns} if table is not None else None),
         "image": image,
         "settings": settings,
         "note": note
